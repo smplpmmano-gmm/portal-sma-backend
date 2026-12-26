@@ -3566,8 +3566,18 @@ function suratNomorOtomatis(e) {
 // ArsipSurat (sheet yang sama dipakai menu "Arsip Surat" Tendik) supaya
 // setiap surat yang dibuat lewat Surat Otomatis langsung terlihat di sana
 // tanpa perlu diketik manual.
+var SURAT_JENIS_LABEL = {
+  'SKS': 'Surat Keterangan Siswa', 'SPS': 'Surat Keterangan Pindah Sekolah',
+  'MUTASI_TERIMA': 'Surat Keterangan Mutasi Terima', 'LAINNYA': 'Surat Keterangan Lainnya',
+  'SU': 'Surat Undangan', 'PANGGILAN_ORTU': 'Surat Panggilan Orang Tua',
+  'SE': 'Surat Edaran', 'SURAT_TUGAS': 'Surat Tugas', 'SK_KEPANITIAAN': 'SK Kepanitiaan',
+  'SK_PEMBAGIAN_TUGAS': 'SK Pembagian Tugas Mengajar'
+};
+
 function suratCatatOtomatis(params) {
   var ss = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg');
+  var labelJenis = SURAT_JENIS_LABEL[params.jenisLog] || params.jenisLog;
+  var tglSurat = params.tanggalSurat || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 
   var logSheet = ss.getSheetByName('SuratOtomatisLog');
   var idLog = 'SO' + new Date().getTime();
@@ -3580,6 +3590,13 @@ function suratCatatOtomatis(params) {
     var tahunArsip = isNaN(tglUntukTahun.getTime()) ? new Date().getFullYear() : tglUntukTahun.getFullYear();
     var judulArsip = params.nomorSurat + (params.judul ? ' - ' + params.judul : '');
     arsipSheet.appendRow([idArsip, params.jenisLog, judulArsip, tahunArsip, params.linkDoc, 'Dibuat otomatis via Surat Otomatis oleh ' + (params.dibuatOleh || '-')]);
+  }
+
+  var agendaSheet = ss.getSheetByName('AgendaSurat');
+  if (agendaSheet) {
+    var idAgenda = 'AS' + new Date().getTime();
+    var perihalAgenda = labelJenis + (params.judul ? ' - ' + params.judul : '');
+    agendaSheet.appendRow([idAgenda, tglSurat, 'Keluar', params.nomorSurat, perihalAgenda, params.judul || '-', 'Biasa', 'Dibuat otomatis via Surat Otomatis', params.dibuatOleh || '-']);
   }
 }
 
