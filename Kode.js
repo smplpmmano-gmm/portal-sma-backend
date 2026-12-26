@@ -2769,6 +2769,35 @@ function semesterRomawiRapor_(kelas, semester) {
   return String(semester);
 }
 
+/** Urutan baku mata pelajaran di rapor resmi (sesuai contoh RAPOR_KELAS_X_1_SEMESTER_1). Dicocokkan longgar (kata kunci, tanpa pandang huruf besar/kecil). */
+const MAPEL_URUTAN_BAKU = [
+  ['pai', 'pendidikan agama', 'agama islam', 'agama kristen', 'agama katolik', 'agama hindu', 'agama budha'],
+  ['pkn', 'pancasila', 'kewarganegaraan'],
+  ['b. indonesia', 'b indonesia', 'bahasa indonesia'],
+  ['b. inggris', 'b inggris', 'bahasa inggris'],
+  ['matematika'],
+  ['fisika'],
+  ['biologi'],
+  ['kimia'],
+  ['ekonomi'],
+  ['geografi'],
+  ['sejarah'],
+  ['sosiologi'],
+  ['informatika'],
+  ['koding'],
+  ['seni budaya', 'seni'],
+  ['prakarya', 'kewirausahaan'],
+  ['pjok', 'jasmani', 'olahraga'],
+  ['bta', 'baca tulis', "qur'an", 'quran']
+];
+function urutanBakuMapel_(mapel) {
+  const m = String(mapel || '').toLowerCase().trim();
+  for (let i = 0; i < MAPEL_URUTAN_BAKU.length; i++) {
+    if (MAPEL_URUTAN_BAKU[i].some(function(k) { return m.indexOf(k) !== -1; })) return i + 1;
+  }
+  return 999;
+}
+
 function raporSiswa(params) {
   if (!params.nisn || !params.semester || !params.tahunAjaran) {
     return { success: false, error: 'Siswa/semester/tahun ajaran wajib diisi' };
@@ -2778,10 +2807,13 @@ function raporSiswa(params) {
     return { success: false, error: 'Data siswa tidak ditemukan' };
   }
 
-  // --- Urutan & nomor mata pelajaran baku: ikuti urutan kemunculan Mapel di Jadwal untuk kelas ini ---
+  // --- Daftar mapel yang diajarkan di kelas ini: ambil dari Jadwal (menentukan mapel APA SAJA, bukan urutannya) ---
   const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
   const urutanMapel = [];
   jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
+  // Urutan tampil pakai urutan BAKU rapor resmi (PAI, PKN, B.Indonesia, dst), bukan urutan baris Jadwal.
+  // Mapel di luar daftar baku (elektif dll) ditaruh di akhir, urut sesuai kemunculan pertamanya.
+  urutanMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
   // --- Nilai + capaian TP (narasi per-TP) per mapel ---
   // Dasarnya daftar mapel di Jadwal kelas ini (supaya baris mapel SELALU tampil walau guru belum input nilai).
