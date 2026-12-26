@@ -295,6 +295,8 @@ function routeAction(action, params) {
     case 'surat_generate_su': return suratGenerateSU({parameter: params});
     case 'surat_preview_panggilan_ortu': return suratPreviewPanggilanOrtu({parameter: params});
     case 'surat_generate_panggilan_ortu': return suratGeneratePanggilanOrtu({parameter: params});
+    case 'surat_preview_se': return suratPreviewSE({parameter: params});
+    case 'surat_generate_se': return suratGenerateSE({parameter: params});
 
 
     // --- SISWA (read-only sebagian besar) ---
@@ -3505,7 +3507,7 @@ function suratNomorOtomatis(e) {
   var bulan = new Date().getMonth() + 1;
   var tahun = new Date().getFullYear();
   var urut = suratNomorBerikutnya(jenis);
-  var kodeJenis = { 'SKS': 'SKS', 'SPS': 'SKPS', 'MUTASI_TERIMA': 'SK MUTASI', 'LAINNYA': 'SP' };
+  var kodeJenis = { 'SKS': 'SKS', 'SPS': 'SKPS', 'MUTASI_TERIMA': 'SK MUTASI', 'LAINNYA': 'SP', 'SE': 'SE' };
   var nomorStr = String(urut).length < 3 ? ('00' + urut).slice(-3) : String(urut);
   var nomor = '420/' + nomorStr + '/' + (kodeJenis[jenis] || jenis) + '/SMAN-30 HALSEL/' + suratBulanRomawi(bulan) + '/' + tahun;
   return { success: true, nomor: nomor };
@@ -3992,6 +3994,68 @@ function suratGeneratePanggilanOrtu(e) {
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
   sheet.appendRow([id, p.nomorSurat, 'PANGGILAN_ORTU', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+
+  return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
+}
+
+// ===================== SURAT EDARAN (SE) =====================
+function suratBuildHtmlSE(p) {
+  var kop = suratBuildKop('umum');
+  var tglSurat = p.tanggalSurat ? suratFormatTanggalIndo(p.tanggalSurat) : '...';
+
+  var daftarPoin = (p.poin || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var poinHtml = daftarPoin.length
+    ? '<ol style="margin:0 0 3mm 0; padding-left:5mm; text-align:justify;">' + daftarPoin.map(function(s) { return '<li style="margin-bottom:1.5mm;">' + s + '</li>'; }).join('') + '</ol>'
+    : '';
+
+  var body = '' +
+    kop +
+    '<p style="margin:0;"><b>Nomor</b> &nbsp;&nbsp;&nbsp;: ' + (p.nomorSurat || '...') + '</p>' +
+    '<p style="margin:0;"><b>Lampiran</b> : -</p>' +
+    '<p style="margin:0 0 5mm 0;"><b>Perihal</b> &nbsp;&nbsp;: Edaran tentang ' + (p.perihal || '') + '</p>' +
+    '<p style="margin:0 0 1mm 0;">Kepada Yth.</p>' +
+    '<p style="margin:0 0 5mm 0;">' + (p.tujuan || '') + '</p>' +
+    '<p style="margin:0 0 3mm 0;"><b>Assalamu\'alaikum warahmatullahi wabarakatuh.</b></p>' +
+    '<p style="text-align:justify; margin:0 0 3mm;">' + (p.isiPembuka || '') + '</p>' +
+    poinHtml +
+    '<p style="text-align:justify; margin:0 0 8mm;">' + (p.penutup || '') + '</p>' +
+    '<table style="width:170mm; border:none; border-collapse:collapse;"><tr>' +
+      '<td style="width:105mm; border:none;">&nbsp;</td>' +
+      '<td style="width:65mm; border:none; vertical-align:top;">' +
+        'Mano, ' + tglSurat + '<br>' +
+        'Kepala Sekolah<br><br><br><br>' +
+        '<span style="font-weight:bold; text-decoration:underline;">' + SURAT_KEPSEK_NAMA + '</span><br>' +
+        'NIP. ' + SURAT_KEPSEK_NIP.replace(/ /g, '') +
+      '</td>' +
+    '</tr></table>';
+  return suratWrapDokumen(body, 'Arial');
+}
+
+function suratPreviewSE(e) {
+  return { success: true, html: suratBuildHtmlSE(e.parameter) };
+}
+
+function suratGenerateSE(e) {
+  var p = e.parameter;
+  var html = suratBuildHtmlSE(p);
+  var blob = Utilities.newBlob(html, 'text/html', 'surat.html');
+  var file = Drive.Files.create({
+    name: 'SE - ' + (p.perihal || 'Edaran') + ' - ' + p.nomorSurat,
+    mimeType: 'application/vnd.google-apps.document'
+  }, blob);
+
+  var doc = DocumentApp.openById(file.id);
+  doc.getBody().setMarginTop(56.7).setMarginBottom(56.7).setMarginLeft(56.7).setMarginRight(56.7);
+  doc.saveAndClose();
+
+  DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
+  var id = 'SO' + new Date().getTime();
+  var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
+  var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
+  var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
+  sheet.appendRow([id, p.nomorSurat, 'SE', p.tanggalSurat, p.tujuan || '', p.dibuatOleh || '', linkDoc, new Date()]);
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
