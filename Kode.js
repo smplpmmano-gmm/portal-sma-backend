@@ -301,6 +301,11 @@ function routeAction(action, params) {
     case 'siswa_nilai': return nilaiByNISN(params.nisn);
     case 'siswa_absensi': return absensiByNISN(params.nisn);
     case 'siswa_jadwal': return jadwalByKelas(params.kelas);
+    case 'siswaProfil': return siswaProfil(params.nisn);
+    case 'akun_ubahPassword': return akunUbahPassword(params);
+    case 'poin_siswaByNISN': return poinSiswaByNISN(params.nisn);
+    case 'pengajuanIzin_simpan': return pengajuanIzinSimpan(params);
+    case 'pengajuanIzin_listSiswa': return pengajuanIzinListSiswa(params.nisn);
 
     // --- ORANG TUA (read-only, difilter via OrtuSiswa) ---
     case 'ortu_anak': return anakByUsername(params.username);
@@ -481,8 +486,85 @@ function siswaProfil(refID) {
     nisn: siswa.NISN,
     nama: siswa.Nama,
     kelas: siswa.Kelas,
-    jenisKelamin: siswa.JenisKelamin
+    jenisKelamin: siswa.JenisKelamin,
+    tahunMasuk: siswa.TahunMasuk || '',
+    tempatLahir: siswa.TempatLahir || '',
+    tanggalLahir: siswa.TanggalLahir || '',
+    namaOrangTuaWali: siswa.NamaOrangTuaWali || ''
   };
+}
+
+/**
+ * Ganti password akun sendiri. Wajib cocokkan password lama dulu.
+ * params: username, passwordLama, passwordBaru
+ */
+function akunUbahPassword(params) {
+  if (!params.username || !params.passwordLama || !params.passwordBaru) {
+    return { success: false, error: 'Data tidak lengkap' };
+  }
+  const sheet = getSheet('Akun');
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idxUsername = headers.indexOf('Username');
+  const idxHash = headers.indexOf('PasswordHash');
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idxUsername] === params.username) {
+      if (data[i][idxHash] !== hashPassword(params.passwordLama)) {
+        return { success: false, error: 'Password lama salah' };
+      }
+      sheet.getRange(i + 1, idxHash + 1).setValue(hashPassword(params.passwordBaru));
+      return { success: true, message: 'Password berhasil diubah' };
+    }
+  }
+  return { success: false, error: 'Akun tidak ditemukan' };
+}
+
+/**
+ * Rekap poin pelanggaran/reward satu siswa (read-only, dipakai Portal Siswa).
+ */
+function poinSiswaByNISN(nisn) {
+  const data = sheetToObjects('PoinSiswa').filter(p => p.NISN === nisn);
+  data.sort((a, b) => new Date(b.Tanggal) - new Date(a.Tanggal));
+  const total = data.reduce((sum, p) => sum + (Number(p.Poin) || 0), 0);
+  return { success: true, data, total };
+}
+
+/**
+ * Pengajuan izin/sakit oleh siswa sendiri. Status awal selalu "Menunggu".
+ * params: nisn, namaSiswa, kelas, tanggalMulai, tanggalSelesai, jenis, keterangan
+ */
+function pengajuanIzinSimpan(params) {
+  if (!params.nisn || !params.tanggalMulai || !params.tanggalSelesai || !params.jenis) {
+    return { success: false, error: 'Data pengajuan tidak lengkap' };
+  }
+  const sheet = getSheet('PengajuanIzin');
+  const id = 'IZN' + new Date().getTime();
+  sheet.appendRow([
+    id, params.nisn, params.namaSiswa || '', params.kelas || '',
+    params.tanggalMulai, params.tanggalSelesai, params.jenis,
+    params.keterangan || '', 'Menunggu', new Date()
+  ]);
+  return { success: true, message: 'Pengajuan berhasil dikirim', id: id };
+}
+
+/**
+ * Daftar pengajuan izin/sakit milik satu siswa (read-only, Portal Siswa).
+ */
+function pengajuanIzinListSiswa(nisn) {
+  const data = sheetToObjects('PengajuanIzin').filter(p => p.NISN === nisn);
+  data.sort((a, b) => new Date(b.TanggalPengajuan) - new Date(a.TanggalPengajuan));
+  return { success: true, data };
+}
+
+function setupSheetPengajuanIzin() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName('PengajuanIzin');
+  if (!sheet) {
+    sheet = ss.insertSheet('PengajuanIzin');
+    sheet.appendRow(['ID','NISN','NamaSiswa','Kelas','TanggalMulai','TanggalSelesai','Jenis','Keterangan','Status','TanggalPengajuan']);
+    sheet.setFrozenRows(1);
+  }
+  Logger.log('Setup sheet PengajuanIzin selesai.');
 }
 
 function login(username, password) {
