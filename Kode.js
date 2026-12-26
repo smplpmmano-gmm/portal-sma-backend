@@ -178,6 +178,7 @@ function routeAction(action, params) {
     case 'catatanWaliKelas_list': return catatanWaliKelasList(params);
     case 'catatanWaliKelas_simpan': return catatanWaliKelasSimpan(params);
     case 'capaianTP_list': return capaianTPList(params);
+    case 'rapor_siswa': return raporSiswa(params);
     case 'cuti_ajukan': return cutiAjukan(params);
     case 'cuti_list': return cutiList(params.nip);
     case 'presensiDiri_input': return presensiDiriInput(params);
@@ -2714,6 +2715,84 @@ function capaianTPList(params) {
   }).sort((a, b) => a.nama.localeCompare(b.nama));
 
   return { success: true, jumlahTP: paRows.length, data: data };
+}
+
+// --- RAPOR PESERTA DIDIK (dicetak oleh Wali Kelas) ---
+function raporSiswa(params) {
+  if (!params.nisn || !params.semester || !params.tahunAjaran) {
+    return { success: false, error: 'Siswa/semester/tahun ajaran wajib diisi' };
+  }
+  const siswa = sheetToObjects('Siswa').find(s => String(s.NISN) === String(params.nisn));
+  if (!siswa) {
+    return { success: false, error: 'Data siswa tidak ditemukan' };
+  }
+
+  // --- Nilai + capaian TP per mapel ---
+  const nilaiRows = sheetToObjects('Nilai').filter(n =>
+    String(n.NISN) === String(params.nisn) &&
+    String(n.Semester) === String(params.semester) && n.TahunAjaran === params.tahunAjaran
+  );
+  const semuaPA = sheetToObjects('PerangkatAjar');
+  const nilai = nilaiRows.map(n => {
+    const paRows = semuaPA.filter(p =>
+      p.Mapel === n.Mapel && p.Kelas === siswa.Kelas &&
+      String(p.Semester) === String(params.semester) && p.TahunAjaran === params.tahunAjaran &&
+      String(p.TP || '').trim() !== ''
+    );
+    const tercapai = [], belumTercapai = [];
+    paRows.forEach((p, i) => {
+      const kolom = 'TP' + (i + 1);
+      const nilaiNum = parseFloat(n[kolom]);
+      const kktpNum = parseFloat(p.KKTP);
+      if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
+        if (nilaiNum >= kktpNum) tercapai.push(p.TP); else belumTercapai.push(p.TP);
+      }
+    });
+    let deskripsi = '';
+    if (tercapai.length) deskripsi += 'Telah mencapai kompetensi: ' + tercapai.join('; ') + '. ';
+    if (belumTercapai.length) deskripsi += 'Perlu bimbingan pada: ' + belumTercapai.join('; ') + '.';
+    if (!deskripsi) deskripsi = '-';
+    return { mapel: n.Mapel, nilaiAkhir: n.NilaiAkhir, deskripsi: deskripsi };
+  }).sort((a, b) => a.mapel.localeCompare(b.mapel));
+
+  // --- Absensi (dihitung dari rentang tanggal semester, karena sheet Absensi belum punya kolom semester) ---
+  const thn = String(params.tahunAjaran).split('/').map(function(x){ return parseInt(x, 10); });
+  const y1 = thn[0], y2 = thn[1] || (y1 + 1);
+  let mulai, selesai;
+  if (String(params.semester) === '1') {
+    mulai = new Date(y1, 6, 1); selesai = new Date(y1, 11, 31, 23, 59, 59);
+  } else {
+    mulai = new Date(y2, 0, 1); selesai = new Date(y2, 5, 30, 23, 59, 59);
+  }
+  const absensiRows = sheetToObjects('Absensi').filter(function(a) {
+    if (String(a.NISN) !== String(params.nisn)) return false;
+    const tgl = (a.Tanggal instanceof Date) ? a.Tanggal : new Date(a.Tanggal);
+    if (isNaN(tgl.getTime())) return false;
+    return tgl >= mulai && tgl <= selesai;
+  });
+  const absensi = { sakit: 0, izin: 0, alpa: 0 };
+  absensiRows.forEach(function(a) {
+    const st = String(a.Status || '').toLowerCase();
+    if (st.indexOf('sakit') !== -1) absensi.sakit++;
+    else if (st.indexOf('izin') !== -1) absensi.izin++;
+    else if (st.indexOf('alpa') !== -1 || st.indexOf('tanpa') !== -1) absensi.alpa++;
+  });
+
+  // --- Catatan Wali Kelas ---
+  const catatanRow = sheetToObjects('CatatanWaliKelas').find(c =>
+    String(c.NISN) === String(params.nisn) &&
+    String(c.Semester) === String(params.semester) && c.TahunAjaran === params.tahunAjaran
+  );
+
+  return {
+    success: true,
+    siswa: siswa,
+    semester: params.semester,
+    tahunAjaran: params.tahunAjaran,
+    nilai: nilai,
+    absensi: absensi,
+    catatanWali: catatanRow ? catatanRow.Catatan : ''
+  };
 }
 
 function setupSheetGeneric_(nama, header) {
