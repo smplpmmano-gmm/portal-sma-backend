@@ -1,0 +1,2667 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal SMA — Dashboard BK</title>
+<link rel="icon" type="image/png" href="logo.png">
+<style>
+  :root{
+    --navy:#1B2A4A;
+    --mustard:#F0A93A;
+    --mustard-soft:#FCE4B8;
+    --cream:#F5EFE4;
+    --text-muted:#94a3b8;
+    --border:#f1f5f9;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    font-family:'Segoe UI', system-ui, sans-serif;
+    background:var(--cream);
+    min-height:100vh;
+  }
+  .page-wrap{ max-width:1400px; margin:0 auto; padding:24px; }
+  .shell{
+    display:flex;
+    border-radius:28px;
+    overflow:hidden;
+    box-shadow:0 25px 50px -12px rgba(27,42,74,0.25);
+    background:#fff;
+    min-height:860px;
+    position:relative;
+  }
+
+  /* SIDEBAR */
+  .sidebar{ width:250px; flex-shrink:0; background:var(--navy); padding:28px 16px; display:flex; flex-direction:column; transition:width .2s ease; }
+  .sidebar.collapsed{ width:76px; padding:28px 10px; }
+  .sidebar.collapsed .brand-text, .sidebar.collapsed .role-tag, .sidebar.collapsed .nav-label, .sidebar.collapsed .user-card{ display:none; }
+  .sidebar.collapsed .brand{ justify-content:center; }
+  .sidebar.collapsed .nav-item{ justify-content:center; }
+
+  .brand{ display:flex; align-items:center; gap:10px; padding:0 8px; margin-bottom:32px; }
+  .brand-badge{ width:36px; height:36px; border-radius:12px; background:var(--mustard); color:var(--navy); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; flex-shrink:0; }
+  .brand-title{ color:#fff; font-weight:700; font-size:15px; line-height:1.2; }
+  .brand-sub{ color:var(--mustard); font-size:11px; }
+  .role-tag{
+    display:inline-block; align-self:flex-start;
+    background:rgba(240,169,58,0.15); color:var(--mustard);
+    font-size:10.5px; font-weight:700; letter-spacing:.06em;
+    padding:4px 10px; border-radius:20px; margin:0 8px 18px;
+  }
+
+  nav{ display:flex; flex-direction:column; gap:3px; font-size:13.5px; overflow-y:auto; padding-right:4px; }
+  nav::-webkit-scrollbar{ width:5px; }
+  nav::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.15); border-radius:10px; }
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px; border-radius:12px;
+    color:rgba(255,255,255,0.8); text-decoration:none;
+    transition:background .15s ease;
+    cursor:pointer;
+  }
+  .nav-item:hover{ background:rgba(255,255,255,0.08); }
+  .nav-item.active{ background:var(--mustard); color:var(--navy); font-weight:600; }
+  .nav-item svg{ flex-shrink:0; }
+
+  .sidebar-footer{ margin-top:16px; padding:0 8px; }
+  .user-card{ background:rgba(255,255,255,0.06); border-radius:12px; padding:12px; color:rgba(255,255,255,0.7); font-size:12px; }
+  .user-card strong{ display:block; color:#fff; font-size:13px; margin-top:2px; }
+
+  /* Overlay mobile */
+  .sidebar-backdrop{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:40; }
+  .sidebar-backdrop.show{ display:block; }
+
+  /* MAIN */
+  main{ flex:1; padding:32px; overflow-y:auto; }
+  .topbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; gap:16px; }
+  .topbar-left{ display:flex; align-items:center; gap:14px; }
+  .sidebar-toggle{ width:38px; height:38px; border-radius:10px; background:var(--mustard-soft); border:none; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; color:var(--navy); }
+  .sidebar-toggle:hover{ background:var(--mustard); }
+  .topbar h1{ font-size:20px; color:var(--navy); }
+  .topbar p{ font-size:13px; color:var(--text-muted); margin-top:2px; }
+  #topbarSapaan{ font-size:16px; font-weight:600; color:var(--navy); }
+  .topbar-actions{ display:flex; align-items:center; gap:12px; }
+  .icon-btn{ width:40px; height:40px; border-radius:50%; background:var(--mustard-soft); display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; }
+  .avatar{ width:40px; height:40px; border-radius:50%; background:var(--navy); color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+
+  .dropdown-wrap{ position:relative; }
+  .dropdown-panel{ display:none; position:absolute; top:50px; right:0; background:#fff; border-radius:14px; box-shadow:0 15px 35px rgba(27,42,74,.18); border:1px solid var(--border); width:280px; z-index:60; padding:14px; }
+  .dropdown-panel.show{ display:block; }
+  .dropdown-title{ font-size:13px; font-weight:700; color:var(--navy); margin-bottom:10px; }
+  .dropdown-empty{ font-size:12.5px; color:var(--text-muted); padding:10px 0; text-align:center; }
+  .notif-dot{ position:absolute; top:-2px; right:-2px; background:#e0554f; color:#fff; font-size:10px; font-weight:700; min-width:16px; height:16px; border-radius:50%; align-items:center; justify-content:center; padding:0 3px; display:none; }
+  .profile-header{ display:flex; align-items:center; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--border); margin-bottom:10px; }
+  .profile-avatar{ width:42px; height:42px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .profile-name{ font-size:13.5px; font-weight:700; color:var(--navy); }
+  .profile-role{ font-size:11.5px; color:var(--text-muted); }
+  .dropdown-logout{ width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; border-radius:10px; border:none; background:var(--cream); color:#c0392b; font-size:13px; font-weight:600; cursor:pointer; }
+  .dropdown-logout:hover{ background:#fbe2e2; }
+
+  .stat-grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:32px; }
+  .stat-card{ border-radius:16px; padding:20px; display:flex; align-items:center; gap:12px; border:1px solid var(--border); background:#fff; }
+  .stat-card.navy{ background:var(--navy); border:none; }
+  .stat-card.mustard{ background:var(--mustard); border:none; }
+  .stat-icon{ width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .stat-num{ font-size:24px; font-weight:700; line-height:1; color:var(--navy); }
+  .stat-card.navy .stat-num{ color:#fff; }
+  .stat-sub{ font-size:12px; margin-top:4px; color:var(--text-muted); }
+  .stat-card.navy .stat-sub{ color:var(--mustard-soft); }
+  .stat-card.mustard .stat-sub{ color:var(--navy); font-weight:500; }
+
+  .bottom-grid{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .panel{ border-radius:16px; border:1px solid var(--border); padding:20px; }
+  .panel h3{ font-size:15px; font-weight:700; color:var(--navy); margin-bottom:16px; }
+  .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .cal-nav{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-muted); }
+  .cal-nav strong{ color:var(--navy); }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7, 1fr); row-gap:8px; text-align:center; font-size:12px; }
+  .cal-grid .dow{ color:var(--text-muted); font-weight:600; }
+  .cal-grid .day{ width:28px; height:28px; line-height:28px; margin:0 auto; border-radius:50%; }
+  .cal-grid .day.dim{ color:#cbd5e1; }
+  .cal-grid .day.today{ background:var(--navy); color:#fff; font-weight:700; }
+  .cal-grid .day.event{ background:var(--mustard-soft); color:var(--navy); font-weight:700; }
+  .legend{ display:flex; align-items:center; gap:8px; margin-top:16px; font-size:12px; color:#64748b; }
+  .dot{ width:10px; height:10px; border-radius:50%; background:var(--mustard); display:inline-block; }
+
+  .notice-item{ display:flex; align-items:center; gap:12px; border-radius:12px; padding:12px; background:var(--cream); }
+  .notice-item + .notice-item{ margin-top:12px; }
+  .notice-icon{ width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .notice-title{ font-size:13.5px; font-weight:600; color:var(--navy); }
+  .notice-date{ font-size:11.5px; color:var(--text-muted); }
+
+  .menu-section{ display:none; }
+  .menu-section.active{ display:block; }
+  .page-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .page-header h2{ font-size:20px; color:var(--navy); }
+  .placeholder-box{
+    border:2px dashed var(--border); border-radius:16px; padding:48px 24px;
+    text-align:center; color:var(--text-muted); font-size:13.5px;
+  }
+  .placeholder-box svg{ margin-bottom:12px; opacity:.5; }
+
+  @media (max-width: 900px){
+    .shell{ flex-direction:column; }
+    .sidebar{ position:fixed; top:0; left:0; height:100vh; z-index:50; width:250px !important; transform:translateX(-100%); transition:transform .25s ease; }
+    .sidebar.mobile-open{ transform:translateX(0); }
+    .stat-grid{ grid-template-columns:repeat(2,1fr); }
+    .bottom-grid{ grid-template-columns:1fr; }
+    #topbarSapaan{ font-size:14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<div class="page-wrap">
+  <div class="shell">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebarEl">
+      <div class="brand">
+        <div class="brand-badge">S</div>
+        <div class="brand-text">
+          <div class="brand-title">Portal</div>
+          <div class="brand-sub"> SMAN 30 Halmahera Selatan</div>
+        </div>
+      </div>
+
+      <div class="role-tag">BK</div>
+
+      <nav>
+        <a class="nav-item active" href="#" data-menu="beranda" onclick="tampilkanMenu('beranda'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-label">Beranda</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="konseling" onclick="tampilkanMenu('konseling'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 11h6M19 8v6"/></svg>
+          <span class="nav-label">Catatan Konseling</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="rujukan" onclick="tampilkanMenu('rujukan'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8l4 4-4 4M3 12h18"/></svg>
+          <span class="nav-label">Rujukan Kasus</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="jadwal" onclick="tampilkanMenu('jadwal'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="nav-label">Jadwal Bimbingan/Konseling</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="akpd" onclick="tampilkanMenu('akpd'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
+          <span class="nav-label">Angket AKPD/Minat Bakat</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="presensi" onclick="tampilkanMenu('presensi'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span class="nav-label">Rekap Presensi Siswa</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="surat" onclick="tampilkanMenu('surat'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+          <span class="nav-label">Surat Panggilan Ortu</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="homevisit" onclick="tampilkanMenu('homevisit'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg>
+          <span class="nav-label">Home Visit</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="siswabinaan" onclick="tampilkanMenu('siswabinaan'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="nav-label">Data Siswa Binaan</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="klasikal" onclick="tampilkanMenu('klasikal'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+          <span class="nav-label">Bimbingan Klasikal</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="programbk" onclick="tampilkanMenu('programbk'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13l2 2 4-4"/></svg>
+          <span class="nav-label">Program Tahunan/Semester BK</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="pelanggaran" onclick="tampilkanMenu('pelanggaran'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <span class="nav-label">Kasus Pelanggaran</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="poin" onclick="tampilkanMenu('poin'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5"/></svg>
+          <span class="nav-label">Poin Pelanggaran/Reward</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="psikotes" onclick="tampilkanMenu('psikotes'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <span class="nav-label">Tes/Psikotes</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="laporan" onclick="tampilkanMenu('laporan'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+          <span class="nav-label">Laporan BK</span>
+        </a>
+        <a class="nav-item" href="#" data-menu="pengumuman" onclick="tampilkanMenu('pengumuman'); return false;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="nav-label">Pengumuman</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          Masuk sebagai
+          <strong id="userCardName">Guru BK</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main>
+      <div class="topbar">
+        <div class="topbar-left">
+          <button class="sidebar-toggle" id="sidebarToggle" aria-label="Tampilkan/sembunyikan menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 id="pageTitle">Beranda</h1>
+            <p id="topbarSapaan">Memuat...</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="dropdown-wrap">
+            <div class="icon-btn" id="notifBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="notif-dot" id="notifDot">0</span>
+            </div>
+            <div class="dropdown-panel" id="notifPanel">
+              <div class="dropdown-title">Notifikasi Pengumuman</div>
+              <div id="notifList"><div class="dropdown-empty">Memuat...</div></div>
+            </div>
+          </div>
+
+          <div class="dropdown-wrap">
+            <div class="avatar" id="userAvatar">BK</div>
+            <div class="dropdown-panel" id="profilePanel" style="width:230px;">
+              <div class="profile-header">
+                <div class="profile-avatar" id="profileAvatarInner">BK</div>
+                <div>
+                  <div class="profile-name" id="profileName">–</div>
+                  <div class="profile-role">Guru BK</div>
+                </div>
+              </div>
+              <button class="dropdown-logout" onclick="logout()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+                Keluar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== MENU: BERANDA ========== -->
+      <div id="menu-beranda" class="menu-section active">
+        <div class="stat-grid">
+          <div class="stat-card navy">
+            <div class="stat-icon" style="background:var(--mustard)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div>
+              <div class="stat-num" id="statSesiKonseling">–</div>
+              <div class="stat-sub">Sesi Konseling Bulan Ini</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:var(--mustard-soft)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            </div>
+            <div>
+              <div class="stat-num" id="statSiswaPerhatian">–</div>
+              <div class="stat-sub">Siswa Perlu Perhatian</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:var(--mustard-soft)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <div class="stat-num" id="statAngketBelum">–</div>
+              <div class="stat-sub">Angket Belum Diisi</div>
+            </div>
+          </div>
+          <div class="stat-card mustard">
+            <div class="stat-icon" style="background:var(--navy)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--mustard)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+            </div>
+            <div>
+              <div class="stat-num" id="statSuratTerkirim">–</div>
+              <div class="stat-sub">Surat Panggilan Terkirim</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-grid">
+          <div class="panel">
+            <div class="cal-head">
+              <h3 style="margin:0">Kalender</h3>
+              <div class="cal-nav">
+                <span onclick="gantiBulan(-1)" style="cursor:pointer;">&lt;</span>
+                <strong id="calBulanTahun">Memuat...</strong>
+                <span onclick="gantiBulan(1)" style="cursor:pointer;">&gt;</span>
+              </div>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+            <div class="legend"><span class="dot"></span> Tanggal bertanda kuning = ada agenda/pengumuman</div>
+          </div>
+
+          <div class="panel">
+            <h3>Papan Pengumuman</h3>
+            <div id="noticeBoard">
+              <div class="dropdown-empty">Memuat...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ========== END MENU: BERANDA ========== -->
+
+      <!-- ========== MENU BARU (placeholder, belum berfungsi) ========== -->
+      <div id="menu-konseling" class="menu-section">
+        <div class="page-header">
+          <h2>Catatan Konseling</h2>
+          <button class="btn-primary" onclick="bukaFormKonseling()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Catatan Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasKonseling" onchange="muatKonseling()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+          <select id="filterStatusKonseling" onchange="muatKonseling()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Status</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Perlu Pemantauan">Perlu Pemantauan</option>
+            <option value="Dirujuk">Dirujuk</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Jenis</th><th style="padding:10px 8px;">Kategori</th><th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelKonseling"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-rujukan" class="menu-section">
+        <div class="page-header">
+          <h2>Rujukan Kasus</h2>
+          <button onclick="bukaFormRujukan()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Rujukan Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasRujukan" onchange="muatRujukan()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+          <select id="filterStatusRujukan" onchange="muatRujukan()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Status</option>
+            <option value="Diajukan">Diajukan</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Dirujuk Ke</th><th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelRujukan"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-jadwal" class="menu-section">
+        <div class="page-header">
+          <h2>Jadwal Bimbingan/Konseling</h2>
+          <div style="display:flex; gap:10px;">
+            <button onclick="generateJadwalBKOtomatis()" style="background:var(--navy); color:#fff; border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Generate Otomatis (dari AKPD)</button>
+            <button onclick="hapusHasilGenerateJadwalBK()" style="background:#fff; color:#c0392b; border:1px solid #c0392b; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Hapus Hasil Generate</button>
+            <button onclick="bukaFormJadwal()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Jadwal Baru</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterStatusJadwal" onchange="muatJadwal()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Status</option>
+            <option value="Belum Dijadwalkan">Belum Dijadwalkan</option>
+            <option value="Terjadwal">Terjadwal</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Batal">Batal</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Jam</th><th style="padding:10px 8px;">Nama Siswa</th>
+              <th style="padding:10px 8px;">Jenis Layanan</th><th style="padding:10px 8px;">Masalah</th><th style="padding:10px 8px;">Tempat</th><th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelJadwal"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-akpd" class="menu-section">
+        <div class="page-header">
+          <h2>Sesi Angket AKPD/Minat Bakat</h2>
+          <button onclick="bukaFormAngketSesi()" style="background:var(--navy); color:#fff; border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Buat Sesi Angket</button>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse; margin-bottom:28px;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Judul</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Batas Waktu</th>
+              <th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Jumlah Mengisi</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelAngketSesi"></tbody>
+        </table>
+
+        <div id="panelRekapSesi" style="display:none; margin-bottom:28px;">
+          <h3 id="judulRekapSesi" style="color:var(--navy); margin-bottom:12px;"></h3>
+          <table class="data-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+                <th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Jumlah "Ya"</th><th style="padding:10px 8px;">% Kebutuhan</th><th style="padding:10px 8px;">Tanggal Isi</th><th style="padding:10px 8px;">Kecerdasan Dominan</th>
+              </tr>
+            </thead>
+            <tbody id="tabelRekapSesi"></tbody>
+          </table>
+        </div>
+
+        <div class="page-header">
+          <h2>Angket AKPD/Minat Bakat</h2>
+          <button onclick="bukaFormAkpd()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Input Manual</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasAkpd" onchange="muatAkpd()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+          <select id="filterJenisAkpd" onchange="muatAkpd()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Jenis</option>
+            <option value="AKPD">AKPD</option>
+            <option value="Minat Bakat">Minat Bakat</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal Isi</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Jenis</th><th style="padding:10px 8px;">Catatan</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelAkpd"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-presensi" class="menu-section">
+        <div class="page-header">
+          <h2>Rekap Presensi Siswa</h2>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+          <select id="filterKelasPresensi" onchange="muatPresensi()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+          <input type="date" id="filterDariPresensi" onchange="muatPresensi()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+          <input type="date" id="filterSampaiPresensi" onchange="muatPresensi()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Hadir</th><th style="padding:10px 8px;">Sakit</th>
+              <th style="padding:10px 8px;">Izin</th><th style="padding:10px 8px;">Alpa</th>
+            </tr>
+          </thead>
+          <tbody id="tabelPresensi"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-surat" class="menu-section">
+        <div class="page-header">
+          <h2>Surat Panggilan Orang Tua</h2>
+          <button onclick="bukaFormSurat()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Surat Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterStatusSurat" onchange="muatSurat()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Status</option>
+            <option value="Terjadwal">Terjadwal</option>
+            <option value="Hadir">Hadir</option>
+            <option value="Tidak Hadir">Tidak Hadir</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Orang Tua</th>
+              <th style="padding:10px 8px;">Perihal</th><th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelSurat"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-homevisit" class="menu-section">
+        <div class="page-header">
+          <h2>Home Visit</h2>
+          <button onclick="bukaFormHomevisit()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Catatan Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasHomevisit" onchange="muatHomevisit()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Tujuan Kunjungan</th><th style="padding:10px 8px;">Yang Ditemui</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelHomevisit"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-siswabinaan" class="menu-section">
+        <div class="page-header">
+          <h2>Data Siswa Binaan</h2>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasSiswaBinaan" onchange="muatSiswaBinaan()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">NISN</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Jml. Konseling</th><th style="padding:10px 8px;">Jml. Kasus</th><th style="padding:10px 8px;">Kecerdasan Dominan</th>
+            </tr>
+          </thead>
+          <tbody id="tabelSiswaBinaan"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-klasikal" class="menu-section">
+        <div class="page-header">
+          <h2>Bimbingan Klasikal</h2>
+          <div style="display:flex; gap:10px;">
+            <button onclick="generateJadwalKelasX()" style="background:var(--navy); color:#fff; border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Generate Jadwal Kelas X</button>
+            <button onclick="hapusJadwalKlasikal('X')" style="background:#fff; color:#c0392b; border:1px solid #c0392b; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Hapus Semua Kelas X</button>
+            <button onclick="generateJadwalXIXII()" style="background:var(--navy); color:#fff; border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Generate Jadwal Kelas XI/XII</button>
+            <button onclick="hapusJadwalKlasikal('XI,XII')" style="background:#fff; color:#c0392b; border:1px solid #c0392b; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Hapus Semua Kelas XI/XII</button>
+            <button onclick="bukaFormKlasikal()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Layanan Baru</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:20px;">
+          <h3 style="margin-bottom:12px;">Topik Kelas XI/XII (Belum Terpakai — Waktu Menyesuaikan)</h3>
+          <div style="display:flex; gap:10px; margin-bottom:14px;">
+            <select id="filterKelasTopikBelum" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+              <option value="XI">Kelas XI</option>
+              <option value="XII">Kelas XII</option>
+            </select>
+            <button onclick="muatTopikBelumTerpakai()" style="background:var(--mustard); color:var(--navy); border:none; padding:8px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Tampilkan</button>
+          </div>
+          <table class="data-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+                <th style="padding:10px 8px;">Bidang</th><th style="padding:10px 8px;">Topik</th><th style="padding:10px 8px;">Tujuan</th><th style="padding:10px 8px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tabelTopikBelum"></tbody>
+          </table>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasKlasikal" onchange="muatKlasikal()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Jam Ke</th>
+              <th style="padding:10px 8px;">Topik</th><th style="padding:10px 8px;">Materi</th><th style="padding:10px 8px;">Metode</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelKlasikal"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-programbk" class="menu-section">
+        <div class="page-header">
+          <h2>Program Tahunan/Semester BK</h2>
+          <button onclick="bukaFormProgrambk()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Program Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <input type="text" id="filterTahunProgrambk" placeholder="Tahun Ajaran (2026/2027)" onchange="muatProgrambk()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+          <select id="filterSemesterProgrambk" onchange="muatProgrambk()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Semester</option>
+            <option value="Ganjil">Ganjil</option>
+            <option value="Genap">Genap</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Semester</th><th style="padding:10px 8px;">Bidang</th><th style="padding:10px 8px;">Jenis Layanan</th>
+              <th style="padding:10px 8px;">Sasaran Kelas</th><th style="padding:10px 8px;">Waktu</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelProgrambk"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-pelanggaran" class="menu-section">
+        <div class="page-header">
+          <h2>Kasus Pelanggaran</h2>
+          <button onclick="bukaFormPelanggaran()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Kasus Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasPelanggaran" onchange="muatPelanggaran()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+          <select id="filterStatusPelanggaran" onchange="muatPelanggaran()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Status</option>
+            <option value="Baru">Baru</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Jenis</th><th style="padding:10px 8px;">Status</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelPelanggaran"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-poin" class="menu-section">
+        <div class="page-header">
+          <h2>Poin Pelanggaran/Reward</h2>
+          <button onclick="bukaFormPoin()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Catat Poin</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasPoin" onchange="muatPoinRekap()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+
+        <div class="section-label">Rekap Total Poin per Siswa</div>
+        <table class="data-table" style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Total Poin</th>
+            </tr>
+          </thead>
+          <tbody id="tabelPoinRekap"></tbody>
+        </table>
+
+        <div class="section-label">Riwayat Poin</div>
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Jenis</th>
+              <th style="padding:10px 8px;">Keterangan</th><th style="padding:10px 8px;">Poin</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelPoinRiwayat"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-psikotes" class="menu-section">
+        <div class="page-header">
+          <h2>Tes/Psikotes</h2>
+          <button onclick="bukaFormPsikotes()" style="background:var(--mustard); color:var(--navy); border:none; padding:10px 18px; border-radius:10px; font-weight:600; cursor:pointer;">+ Data Baru</button>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:16px;">
+          <select id="filterKelasPsikotes" onchange="muatPsikotes()" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <option value="">Semua Kelas</option>
+          </select>
+        </div>
+
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+              <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th>
+              <th style="padding:10px 8px;">Jenis Tes</th><th style="padding:10px 8px;">Penyelenggara</th><th style="padding:10px 8px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabelPsikotes"></tbody>
+        </table>
+      </div>
+
+      <div id="menu-laporan" class="menu-section">
+        <div class="page-header">
+          <h2>Laporan BK</h2>
+        </div>
+
+        <div class="filter-bar" style="display:flex; gap:10px; margin-bottom:20px;">
+          <input type="date" id="laporanDari" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+          <input type="date" id="laporanSampai" style="padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+          <button onclick="muatLaporan()" style="background:var(--mustard); color:var(--navy); border:none; padding:8px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Tampilkan</button>
+          <button onclick="window.print()" style="background:#fff; color:var(--navy); border:1px solid var(--border); padding:8px 18px; border-radius:10px; font-weight:600; cursor:pointer;">Cetak</button>
+        </div>
+
+        <div class="stat-grid" id="laporanStatGrid" style="grid-template-columns:repeat(4,1fr);"></div>
+
+        <div class="panel" style="margin-top:20px;">
+          <h3>Rekap Minat Bakat Sekolah</h3>
+          <table class="data-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+                <th style="padding:10px 8px;">Kategori Kecerdasan</th><th style="padding:10px 8px;">Jumlah Siswa</th><th style="padding:10px 8px;">Status Wadah</th>
+              </tr>
+            </thead>
+            <tbody id="tabelLaporanMinatBakat"></tbody>
+          </table>
+        </div>
+
+        <div class="panel" style="margin-top:20px;">
+          <h3>Rincian Catatan Konseling</h3>
+          <table class="data-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+                <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Kategori</th><th style="padding:10px 8px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tabelLaporanKonseling"></tbody>
+          </table>
+        </div>
+
+        <div class="panel" style="margin-top:20px;">
+          <h3>Rincian Kasus Pelanggaran</h3>
+          <table class="data-table" style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="text-align:left; border-bottom:2px solid var(--border); font-size:12.5px; color:var(--text-muted);">
+                <th style="padding:10px 8px;">Tanggal</th><th style="padding:10px 8px;">Nama Siswa</th><th style="padding:10px 8px;">Kelas</th><th style="padding:10px 8px;">Jenis</th><th style="padding:10px 8px;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="tabelLaporanPelanggaran"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="menu-pengumuman" class="menu-section">
+        <div class="page-header"><h2>Pengumuman</h2></div>
+        <div id="daftarPengumumanBK"></div>
+      </div>
+
+      <!-- Modal Form Sesi Angket -->
+      <div id="modalAngketSesi" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 style="margin-bottom:16px; color:var(--navy);">Buat Sesi Angket Baru</h3>
+          <form id="formAngketSesi" onsubmit="simpanAngketSesi(event)">
+            <label>Judul Sesi</label>
+            <input type="text" id="sesiJudul" placeholder="Angket AKPD Kelas X - Semester Ganjil" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Angket</label>
+            <select id="sesiJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="AKPD">AKPD (Kebutuhan Peserta Didik)</option>
+              <option value="Minat Bakat">Minat Bakat</option>
+            </select>
+            <label>Kelas Sasaran</label>
+            <input type="text" id="sesiKelas" placeholder="X, XI, XII, atau contoh: X-1" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Mulai Waktu Pengisian</label>
+            <input type="datetime-local" id="sesiMulai" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Batas Waktu Pengisian</label>
+            <input type="datetime-local" id="sesiBatas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalAngketSesi')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--navy); color:#fff; font-weight:600; cursor:pointer;">Buat Sesi</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Angket AKPD/Minat Bakat -->
+      <div id="modalAkpd" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalAkpd" style="margin-bottom:16px; color:var(--navy);">Input Angket Manual</h3>
+          <form id="formAkpd" onsubmit="simpanAkpd(event)">
+            <input type="hidden" id="akpdId">
+            <label>NISN Siswa</label>
+            <input type="text" id="akpdNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="akpdNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="akpdKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Isi</label>
+            <input type="date" id="akpdTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Angket</label>
+            <select id="akpdJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="AKPD">AKPD</option>
+              <option value="Minat Bakat">Minat Bakat</option>
+            </select>
+            <label>Ringkasan Jawaban</label>
+            <textarea id="akpdJawaban" placeholder="Ringkasan hasil isian angket" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Catatan BK</label>
+            <textarea id="akpdCatatan" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalAkpd')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Surat Panggilan Orang Tua -->
+      <div id="modalSurat" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalSurat" style="margin-bottom:16px; color:var(--navy);">Surat Panggilan Baru</h3>
+          <form id="formSurat" onsubmit="simpanSurat(event)">
+            <input type="hidden" id="suratId">
+            <label>NISN Siswa</label>
+            <input type="text" id="suratNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="suratNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="suratKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Orang Tua/Wali</label>
+            <input type="text" id="suratOrangTua" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Panggilan</label>
+            <input type="date" id="suratTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jam Panggilan</label>
+            <input type="time" id="suratJam" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Perihal</label>
+            <select id="suratPerihal" onchange="togglePerihalLainnya()" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Presensi">Presensi</option>
+              <option value="Akademik">Akademik</option>
+              <option value="Perilaku">Perilaku</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+            <div id="wrapPerihalLainnya" style="display:none;">
+              <label>Sebutkan Perihal Lainnya</label>
+              <input type="text" id="suratPerihalLainnya" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            </div>
+            <label>Status</label>
+            <select id="suratStatus" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Terjadwal">Terjadwal</option>
+              <option value="Hadir">Hadir</option>
+              <option value="Tidak Hadir">Tidak Hadir</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+            <label>Keterangan</label>
+            <textarea id="suratKeterangan" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalSurat')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Home Visit -->
+      <div id="modalHomevisit" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalHomevisit" style="margin-bottom:16px; color:var(--navy);">Catatan Home Visit Baru</h3>
+          <form id="formHomevisit" onsubmit="simpanHomevisit(event)">
+            <input type="hidden" id="homevisitId">
+            <label>NISN Siswa</label>
+            <input type="text" id="homevisitNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="homevisitNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="homevisitKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Kunjungan</label>
+            <input type="date" id="homevisitTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Alamat Dikunjungi</label>
+            <input type="text" id="homevisitAlamat" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tujuan Kunjungan</label>
+            <textarea id="homevisitTujuan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Yang Ditemui</label>
+            <input type="text" id="homevisitYangDitemui" placeholder="Orang tua / Wali / dll" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Hasil Kunjungan</label>
+            <textarea id="homevisitHasil" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalHomevisit')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Bimbingan Klasikal -->
+      <div id="modalKlasikal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalKlasikal" style="margin-bottom:16px; color:var(--navy);">Layanan Klasikal Baru</h3>
+          <form id="formKlasikal" onsubmit="simpanKlasikal(event)">
+            <input type="hidden" id="klasikalId">
+            <label>Tanggal Layanan</label>
+            <input type="date" id="klasikalTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="klasikalKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jam Ke</label>
+            <input type="text" id="klasikalJamKe" placeholder="Contoh: 3-4" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Topik</label>
+            <input type="text" id="klasikalTopik" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tujuan Layanan</label>
+            <textarea id="klasikalTujuan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Metode Layanan</label>
+            <input type="text" id="klasikalMetode" placeholder="Ceramah, Diskusi, Permainan, dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Hasil Evaluasi</label>
+            <textarea id="klasikalEvaluasi" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalKlasikal')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Program Tahunan/Semester BK -->
+      <div id="modalProgrambk" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalProgrambk" style="margin-bottom:16px; color:var(--navy);">Program BK Baru</h3>
+          <form id="formProgrambk" onsubmit="simpanProgrambk(event)">
+            <input type="hidden" id="programbkId">
+            <label>Tahun Ajaran</label>
+            <input type="text" id="programbkTahun" placeholder="2026/2027" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Semester</label>
+            <select id="programbkSemester" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+            <label>Bidang Layanan</label>
+            <select id="programbkBidang" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Pribadi">Pribadi</option>
+              <option value="Sosial">Sosial</option>
+              <option value="Belajar">Belajar</option>
+              <option value="Karier">Karier</option>
+            </select>
+            <label>Jenis Layanan</label>
+            <input type="text" id="programbkJenis" placeholder="Konseling Individu, Bimbingan Klasikal, dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tujuan</label>
+            <textarea id="programbkTujuan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Sasaran Kelas</label>
+            <input type="text" id="programbkSasaran" placeholder="X, XI, XII, atau semua" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Waktu Pelaksanaan</label>
+            <input type="text" id="programbkWaktu" placeholder="Minggu ke-1 Agustus, dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Keterangan</label>
+            <textarea id="programbkKeterangan" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalProgrambk')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Kasus Pelanggaran -->
+      <div id="modalPelanggaran" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalPelanggaran" style="margin-bottom:16px; color:var(--navy);">Kasus Pelanggaran Baru</h3>
+          <form id="formPelanggaran" onsubmit="simpanPelanggaran(event)">
+            <input type="hidden" id="pelanggaranId">
+            <label>NISN Siswa</label>
+            <input type="text" id="pelanggaranNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="pelanggaranNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="pelanggaranKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Kejadian</label>
+            <input type="date" id="pelanggaranTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Pelanggaran</label>
+            <input type="text" id="pelanggaranJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kategori</label>
+            <select id="pelanggaranKategori" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Ringan">Ringan</option>
+              <option value="Sedang">Sedang</option>
+              <option value="Berat">Berat</option>
+            </select>
+            <label>Kronologi</label>
+            <textarea id="pelanggaranKronologi" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Tindakan Diberikan</label>
+            <textarea id="pelanggaranTindakan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Saksi</label>
+            <input type="text" id="pelanggaranSaksi" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Status</label>
+            <select id="pelanggaranStatus" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Baru">Baru</option>
+              <option value="Diproses">Diproses</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalPelanggaran')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Poin Pelanggaran/Reward -->
+      <div id="modalPoin" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 style="margin-bottom:16px; color:var(--navy);">Catat Poin</h3>
+          <form id="formPoin" onsubmit="simpanPoin(event)">
+            <input type="hidden" id="poinId">
+            <label>NISN Siswa</label>
+            <input type="text" id="poinNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="poinNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="poinKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal</label>
+            <input type="date" id="poinTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis</label>
+            <select id="poinJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Pelanggaran">Pelanggaran (poin minus)</option>
+              <option value="Reward">Reward (poin plus)</option>
+            </select>
+            <label>Keterangan</label>
+            <input type="text" id="poinKeterangan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Poin (isi minus untuk pelanggaran, contoh: -10)</label>
+            <input type="number" id="poinNilai" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalPoin')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Tes/Psikotes -->
+      <div id="modalPsikotes" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalPsikotes" style="margin-bottom:16px; color:var(--navy);">Data Tes Baru</h3>
+          <form id="formPsikotes" onsubmit="simpanPsikotes(event)">
+            <input type="hidden" id="psikotesId">
+            <label>NISN Siswa</label>
+            <input type="text" id="psikotesNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="psikotesNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="psikotesKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Tes</label>
+            <input type="date" id="psikotesTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Tes</label>
+            <input type="text" id="psikotesJenis" placeholder="Tes Minat Bakat, Psikotes, dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Penyelenggara</label>
+            <input type="text" id="psikotesPenyelenggara" placeholder="Psikolog / Lembaga / Internal Sekolah" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Hasil Ringkas</label>
+            <textarea id="psikotesHasil" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Catatan</label>
+            <textarea id="psikotesCatatan" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalPsikotes')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ========== END MENU BARU ========== -->
+
+      <!-- Modal Form Jadwal Bimbingan/Konseling -->
+      <div id="modalJadwal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalJadwal" style="margin-bottom:16px; color:var(--navy);">Jadwal Baru</h3>
+          <form id="formJadwal" onsubmit="simpanJadwal(event)">
+            <input type="hidden" id="jadwalId">
+            <label>NISN Siswa</label>
+            <input type="text" id="jadwalNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="jadwalNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="jadwalKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal</label>
+            <input type="date" id="jadwalTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jam</label>
+            <input type="time" id="jadwalJam" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Layanan</label>
+            <select id="jadwalJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Bimbingan Individual">Bimbingan Individual</option>
+              <option value="Bimbingan Kelompok">Bimbingan Kelompok</option>
+              <option value="Konseling Individu">Konseling Individu</option>
+              <option value="Konseling Kelompok">Konseling Kelompok</option>
+            </select>
+            <label>Tempat</label>
+            <input type="text" id="jadwalTempat" placeholder="Ruang BK / Kelas / dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Status</label>
+            <select id="jadwalStatus" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Belum Dijadwalkan">Belum Dijadwalkan</option>
+              <option value="Terjadwal">Terjadwal</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Batal">Batal</option>
+            </select>
+            <label>Keterangan</label>
+            <textarea id="jadwalKeterangan" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalJadwal')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Rujukan Kasus -->
+      <div id="modalRujukan" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalRujukan" style="margin-bottom:16px; color:var(--navy);">Rujukan Kasus Baru</h3>
+          <form id="formRujukan" onsubmit="simpanRujukan(event)">
+            <input type="hidden" id="rujukanId">
+            <label>NISN Siswa</label>
+            <input type="text" id="rujukanNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="rujukanNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="rujukanKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Rujukan</label>
+            <input type="date" id="rujukanTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Asal Rujukan</label>
+            <input type="text" id="rujukanAsal" placeholder="Wali Kelas / Guru Mapel / Orang Tua / dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Dirujuk Ke</label>
+            <input type="text" id="rujukanDirujukKe" placeholder="Kepala Sekolah / Psikolog / Puskesmas / dll" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Alasan Rujukan</label>
+            <textarea id="rujukanAlasan" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Status</label>
+            <select id="rujukanStatus" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Diajukan">Diajukan</option>
+              <option value="Diproses">Diproses</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+            <label>Hasil Rujukan</label>
+            <textarea id="rujukanHasil" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalRujukan')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Form Catatan Konseling -->
+      <div id="modalKonseling" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:70; align-items:center; justify-content:center;">
+        <div class="modal-content" style="background:#fff; border-radius:16px; padding:24px; width:420px; max-height:85vh; overflow-y:auto;">
+          <h3 id="judulModalKonseling" style="margin-bottom:16px; color:var(--navy);">Catatan Konseling Baru</h3>
+          <form id="formKonseling" onsubmit="simpanKonseling(event)">
+            <input type="hidden" id="konselingId">
+            <label>NISN Siswa</label>
+            <input type="text" id="konselingNisn" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Nama Siswa</label>
+            <input type="text" id="konselingNama" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Kelas</label>
+            <input type="text" id="konselingKelas" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Tanggal Konseling</label>
+            <input type="date" id="konselingTanggal" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+            <label>Jenis Konseling</label>
+            <select id="konselingJenis" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Individu">Individu</option>
+              <option value="Kelompok">Kelompok</option>
+              <option value="Klasikal">Klasikal</option>
+            </select>
+            <label>Kategori Masalah</label>
+            <select id="konselingKategori" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Pribadi">Pribadi</option>
+              <option value="Sosial">Sosial</option>
+              <option value="Belajar">Belajar</option>
+              <option value="Karier">Karier</option>
+            </select>
+            <label>Uraian Masalah</label>
+            <textarea id="konselingUraian" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Tindak Lanjut</label>
+            <textarea id="konselingTindakLanjut" style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+            <label>Status</label>
+            <select id="konselingStatus" required style="width:100%; padding:8px; margin:4px 0 10px; border:1px solid var(--border); border-radius:8px;">
+              <option value="Selesai">Selesai</option>
+              <option value="Perlu Pemantauan">Perlu Pemantauan</option>
+              <option value="Dirujuk">Dirujuk</option>
+            </select>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+              <button type="button" onclick="tutupModal('modalKonseling')" style="flex:1; padding:10px; border-radius:10px; border:1px solid var(--border); background:#fff; cursor:pointer;">Batal</button>
+              <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:var(--mustard); color:var(--navy); font-weight:600; cursor:pointer;">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script>
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwLW8XdWVgQb3CMR1xz1V8CEDMm3e4ZhaGDZCNGZsiqvnGrhLfxSfeKtND-mKhyd-pS/exec';
+const API_URL = EXEC_URL;
+
+function jsonpCall(action, params) {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const script = document.createElement('script');
+    window[callbackName] = (result) => {
+      resolve(result);
+      delete window[callbackName];
+      script.remove();
+    };
+    const query = new URLSearchParams({ action, callback: callbackName, ...(params || {}) }).toString();
+    script.src = EXEC_URL + '?' + query;
+    script.onerror = () => reject(new Error('Gagal terhubung ke server'));
+    document.body.appendChild(script);
+  });
+}
+
+function callApi(url, callback) {
+  const qIndex = url.indexOf('?');
+  const queryString = qIndex !== -1 ? url.slice(qIndex + 1) : '';
+  const params = Object.fromEntries(new URLSearchParams(queryString));
+  const action = params.action;
+  delete params.action;
+  jsonpCall(action, params).then(callback).catch(function(err) {
+    console.error('callApi error:', err);
+  });
+}
+
+function callApiPost(params, callback) {
+  const rest = Object.assign({}, params);
+  const action = rest.action;
+  delete rest.action;
+  jsonpCall(action, rest).then(callback).catch(function(err) {
+    console.error('callApiPost error:', err);
+  });
+}
+let sesiAktif = null;
+
+(function cekSesi() {
+  const sesi = JSON.parse(localStorage.getItem('portalSmaSesi') || 'null');
+  if (!sesi || sesi.role !== 'BK') {
+    window.location.href = 'login.html';
+    return;
+  }
+  sesiAktif = sesi;
+  document.getElementById('userCardName').textContent = sesi.namaLengkap;
+  const inisial = sesi.namaLengkap.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  document.getElementById('userAvatar').textContent = inisial;
+  document.getElementById('profileAvatarInner').textContent = inisial;
+  document.getElementById('profileName').textContent = sesi.namaLengkap;
+  function formatTanggalLengkap(d) {
+  const hari = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const bulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  return hari[d.getDay()] + ', ' + d.getDate() + ' ' + bulan[d.getMonth()] + ' ' + d.getFullYear();
+}
+
+document.getElementById('topbarSapaan').textContent = sapaanWaktu() + ', ' + sesi.namaLengkap.split(' ')[0] + ' — ' + formatTanggalLengkap(new Date());
+})();
+
+function logout() {
+  localStorage.removeItem('portalSmaSesi');
+  window.location.href = 'login.html';
+}
+
+function sapaanWaktu() {
+  const jam = new Date().getHours();
+  if (jam >= 4 && jam < 11) return 'Selamat pagi';
+  if (jam >= 11 && jam < 15) return 'Selamat siang';
+  if (jam >= 15 && jam < 18) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+// ===== SIDEBAR TOGGLE (desktop: collapse, mobile: overlay) =====
+const sidebarEl = document.getElementById('sidebarEl');
+const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+
+function formatTgl(v) {
+  if (!v) return '-';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v;
+  return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+}
+
+function isMobileView() { return window.innerWidth <= 900; }
+
+function terapkanStateSidebarAwal() {
+  if (isMobileView()) {
+    sidebarEl.classList.remove('collapsed');
+  } else if (localStorage.getItem('bkSidebarCollapsed') === '1') {
+    sidebarEl.classList.add('collapsed');
+  }
+}
+terapkanStateSidebarAwal();
+
+document.getElementById('sidebarToggle').addEventListener('click', function() {
+  if (isMobileView()) {
+    sidebarEl.classList.toggle('mobile-open');
+    sidebarBackdrop.classList.toggle('show');
+  } else {
+    sidebarEl.classList.toggle('collapsed');
+    localStorage.setItem('bkSidebarCollapsed', sidebarEl.classList.contains('collapsed') ? '1' : '0');
+  }
+});
+
+sidebarBackdrop.addEventListener('click', function() {
+  sidebarEl.classList.remove('mobile-open');
+  sidebarBackdrop.classList.remove('show');
+});
+
+// ===== DROPDOWN NOTIFIKASI & PROFIL =====
+function toggleDropdown(id) {
+  document.querySelectorAll('.dropdown-panel').forEach(function(p) {
+    if (p.id !== id) p.classList.remove('show');
+  });
+  document.getElementById(id).classList.toggle('show');
+}
+document.getElementById('notifBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  toggleDropdown('notifPanel');
+});
+document.getElementById('userAvatar').addEventListener('click', function(e) {
+  e.stopPropagation();
+  toggleDropdown('profilePanel');
+});
+document.querySelectorAll('.dropdown-panel').forEach(function(p) {
+  p.addEventListener('click', function(e) { e.stopPropagation(); });
+});
+document.addEventListener('click', function() {
+  document.querySelectorAll('.dropdown-panel').forEach(function(p) { p.classList.remove('show'); });
+});
+
+// ===== KALENDER DINAMIS + PENGUMUMAN =====
+// Data sementara (dummy) — nanti diganti ambil dari backend/sheet Pengumuman
+let pengumumanBK = [];
+let tanggalRef = new Date();
+
+function formatTanggalISO(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function renderKalender() {
+  const namaBulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const tahun = tanggalRef.getFullYear();
+  const bulan = tanggalRef.getMonth();
+  document.getElementById('calBulanTahun').textContent = namaBulan[bulan] + ' ' + tahun;
+
+  const firstDay = new Date(tahun, bulan, 1);
+  const jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
+  const prevLastDate = new Date(tahun, bulan, 0).getDate();
+  const startOffset = (firstDay.getDay() + 6) % 7; // Senin = 0
+
+  const todayStr = formatTanggalISO(new Date());
+  const eventDates = pengumumanBK.map(function(p) { return p.tanggal; });
+
+  let html = '<span class="dow">S</span><span class="dow">S</span><span class="dow">R</span><span class="dow">K</span><span class="dow">J</span><span class="dow">S</span><span class="dow">M</span>';
+
+  for (let i = startOffset; i > 0; i--) {
+    html += '<span class="day dim">' + (prevLastDate - i + 1) + '</span>';
+  }
+  for (let d = 1; d <= jumlahHari; d++) {
+    const dateStr = formatTanggalISO(new Date(tahun, bulan, d));
+    let cls = 'day';
+    if (dateStr === todayStr) cls += ' today';
+    else if (eventDates.indexOf(dateStr) !== -1) cls += ' event';
+    html += '<span class="' + cls + '">' + d + '</span>';
+  }
+  const totalCell = startOffset + jumlahHari;
+  const sisa = (7 - (totalCell % 7)) % 7;
+  for (let d = 1; d <= sisa; d++) {
+    html += '<span class="day dim">' + d + '</span>';
+  }
+
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+function gantiBulan(offset) {
+  tanggalRef = new Date(tanggalRef.getFullYear(), tanggalRef.getMonth() + offset, 1);
+  renderKalender();
+}
+
+function renderPapanPengumuman() {
+  const board = document.getElementById('noticeBoard');
+  if (!pengumumanBK.length) {
+    board.innerHTML = '<div class="dropdown-empty">Belum ada pengumuman.</div>';
+    return;
+  }
+  const namaBulanSingkat = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const terurut = pengumumanBK.slice().sort(function(a, b) { return new Date(a.tanggal) - new Date(b.tanggal); });
+  board.innerHTML = terurut.map(function(p) {
+    const parts = p.tanggal.split('-').map(Number);
+    return '<div class="notice-item">' +
+      '<div class="notice-icon" style="background:var(--mustard-soft)">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3Z"/><path d="M11.6 16.8a2 2 0 1 1-3.2 2.4"/></svg>' +
+      '</div><div><div class="notice-title">' + p.judul + '</div>' +
+      '<div class="notice-date">' + parts[2] + ' ' + namaBulanSingkat[parts[1] - 1] + ' ' + parts[0] + '</div></div></div>';
+  }).join('');
+}
+
+function renderNotifikasi() {
+  const list = document.getElementById('notifList');
+  const dot = document.getElementById('notifDot');
+  const terakhirDibaca = localStorage.getItem('bkPengumumanTerakhirDibaca');
+  const batasWaktu = terakhirDibaca ? new Date(terakhirDibaca) : new Date(0);
+
+  const belumDibaca = pengumumanBK.filter(function(p) { return new Date(p.tanggal) > batasWaktu; });
+
+  if (!pengumumanBK.length) {
+    list.innerHTML = '<div class="dropdown-empty">Tidak ada notifikasi.</div>';
+    dot.style.display = 'none';
+    return;
+  }
+
+  if (belumDibaca.length > 0) {
+    dot.style.display = 'flex';
+    dot.textContent = belumDibaca.length;
+  } else {
+    dot.style.display = 'none';
+  }
+
+  const terurut = pengumumanBK.slice().sort(function(a, b) { return new Date(b.tanggal) - new Date(a.tanggal); });
+  list.innerHTML = terurut.slice(0, 5).map(function(p) {
+    const baru = new Date(p.tanggal) > batasWaktu;
+    return '<div class="notice-item" style="margin-bottom:8px; cursor:pointer;' + (baru ? ' border-left:3px solid var(--mustard);' : '') + '" onclick="tampilkanMenu(\'pengumuman\')">' +
+      '<div class="notice-icon" style="background:var(--mustard-soft)">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>' +
+      '</div><div><div class="notice-title" style="font-size:12.5px;">' + p.judul + '</div></div></div>';
+  }).join('');
+}
+
+renderKalender();
+renderPapanPengumuman();
+renderNotifikasi();
+muatPengumumanBK();
+
+// Judul topbar per menu
+const judulMenu = {
+  beranda: 'Beranda',
+  konseling: 'Catatan Konseling',
+  rujukan: 'Rujukan Kasus',
+  jadwal: 'Jadwal Bimbingan/Konseling',
+  akpd: 'Angket AKPD/Minat Bakat',
+  presensi: 'Rekap Presensi Siswa',
+  surat: 'Surat Panggilan Orang Tua',
+  homevisit: 'Home Visit',
+  siswabinaan: 'Data Siswa Binaan',
+  klasikal: 'Bimbingan Klasikal',
+  programbk: 'Program Tahunan/Semester BK',
+  pelanggaran: 'Kasus Pelanggaran',
+  poin: 'Poin Pelanggaran/Reward',
+  psikotes: 'Tes/Psikotes',
+  laporan: 'Laporan BK',
+  pengumuman: 'Pengumuman'
+};
+
+function tutupModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+// ===== SESI ANGKET (dibuat BK, batas waktu, diisi siswa lewat portalnya) =====
+function muatAngketSesi() {
+  callApi(API_URL + '?action=angketSesi_list', function(res) {
+    const tbody = document.getElementById('tabelAngketSesi');
+    tbody.innerHTML = '';
+    if (!res.data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:12px; color:var(--text-muted);">Belum ada sesi angket.</td></tr>';
+      return;
+    }
+    res.data.forEach(function(row) {
+      const batas = new Date(row.BatasWaktu);
+      const sudahLewat = new Date() > batas;
+      const statusTampil = row.Status === 'Ditutup' ? 'Ditutup' : (sudahLewat ? 'Waktu Habis' : 'Aktif');
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.Judul + '</td>' +
+        '<td style="padding:8px;">' + row.SasaranKelas + '</td>' +
+        '<td style="padding:8px;">' + batas.toLocaleString('id-ID') + '</td>' +
+        '<td style="padding:8px;">' + statusTampil + '</td>' +
+        '<td style="padding:8px;"><button onclick="lihatRekapSesi(\'' + row.ID + '\', \'' + row.Judul.replace(/'/g, "\\'") + '\')">Lihat Rekap</button></td>' +
+        '<td style="padding:8px;">' + (row.Status === 'Aktif' ? '<button onclick="tutupSesiAngket(\'' + row.ID + '\')">Tutup</button>' : '-') + '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormAngketSesi() {
+  document.getElementById('formAngketSesi').reset();
+  document.getElementById('modalAngketSesi').style.display = 'flex';
+}
+
+function simpanAngketSesi(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'angketSesi_simpan',
+    judul: document.getElementById('sesiJudul').value,
+    jenisAngket: document.getElementById('sesiJenis').value,
+    sasaranKelas: document.getElementById('sesiKelas').value,
+    tanggalMulai: document.getElementById('sesiMulai').value,
+    batasWaktu: document.getElementById('sesiBatas').value,
+    dibuatOleh: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalAngketSesi');
+    muatAngketSesi();
+  });
+}
+
+function tutupSesiAngket(id) {
+  if (!confirm('Tutup sesi angket ini? Siswa tidak akan bisa mengisi lagi setelah ditutup.')) return;
+  callApiPost({ action: 'angketSesi_tutup', id: id }, function() { muatAngketSesi(); });
+}
+
+function lihatRekapSesi(sesiId, judul) {
+  callApi(API_URL + '?action=angketRekap_sesi&sesiId=' + sesiId, function(res) {
+    document.getElementById('panelRekapSesi').style.display = 'block';
+    document.getElementById('judulRekapSesi').innerText = 'Rekap: ' + judul + ' (' + res.data.length + ' siswa sudah mengisi)';
+    const tbody = document.getElementById('tabelRekapSesi');
+    tbody.innerHTML = '';
+    if (!res.data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="padding:12px; color:var(--text-muted);">Belum ada siswa yang mengisi.</td></tr>';
+      return;
+    }
+    res.data.forEach(function(row) {
+      const punyaHasil = row.KecerdasanDominan && row.HasilTeks;
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JumlahYa + '</td>' +
+        '<td style="padding:8px;">' + row.PersenKebutuhan + '%</td>' +
+        '<td style="padding:8px;">' + new Date(row.TanggalIsi).toLocaleDateString('id-ID') + '</td>' +
+        '<td style="padding:8px;">' + (punyaHasil ?
+          row.KecerdasanDominan + ' <button onclick="alert(\'' + row.HasilTeks.replace(/'/g, "\\'").replace(/\n/g, ' ') + '\')">Lihat Detail</button>'
+          : '-') + '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+// ===== ANGKET AKPD/MINAT BAKAT =====
+function muatAkpd() {
+  const kelas = document.getElementById('filterKelasAkpd').value;
+  const jenis = document.getElementById('filterJenisAkpd').value;
+  let url = API_URL + '?action=akpd_list';
+  if (kelas) url += '&kelas=' + kelas;
+  if (jenis) url += '&jenis=' + encodeURIComponent(jenis);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelAkpd');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalIsi + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JenisAngket + '</td>' +
+        '<td style="padding:8px;">' + (row.Catatan || '-') + '</td>' +
+        '<td style="padding:8px;"><button onclick="editAkpd(\'' + row.ID + '\')">Edit</button> <button onclick="hapusAkpd(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormAkpd() {
+  document.getElementById('formAkpd').reset();
+  document.getElementById('akpdId').value = '';
+  document.getElementById('judulModalAkpd').innerText = 'Input Angket Manual';
+  document.getElementById('modalAkpd').style.display = 'flex';
+}
+
+function simpanAkpd(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'akpd_simpan',
+    id: document.getElementById('akpdId').value,
+    nisn: document.getElementById('akpdNisn').value,
+    namaSiswa: document.getElementById('akpdNama').value,
+    kelas: document.getElementById('akpdKelas').value,
+    tanggalIsi: document.getElementById('akpdTanggal').value,
+    jenisAngket: document.getElementById('akpdJenis').value,
+    jawaban: document.getElementById('akpdJawaban').value,
+    catatan: document.getElementById('akpdCatatan').value
+  }, function() {
+    tutupModal('modalAkpd');
+    muatAkpd();
+  });
+}
+
+function editAkpd(id) {
+  callApi(API_URL + '?action=akpd_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('akpdId').value = row.ID;
+    document.getElementById('akpdNisn').value = row.NISN;
+    document.getElementById('akpdNama').value = row.NamaSiswa;
+    document.getElementById('akpdKelas').value = row.Kelas;
+    document.getElementById('akpdTanggal').value = row.TanggalIsi;
+    document.getElementById('akpdJenis').value = row.JenisAngket;
+    document.getElementById('akpdJawaban').value = row.JawabanJSON;
+    document.getElementById('akpdCatatan').value = row.Catatan;
+    document.getElementById('judulModalAkpd').innerText = 'Edit Angket';
+    document.getElementById('modalAkpd').style.display = 'flex';
+  });
+}
+
+function hapusAkpd(id) {
+  if (!confirm('Yakin hapus data angket ini?')) return;
+  callApiPost({ action: 'akpd_hapus', id: id }, function() { muatAkpd(); });
+}
+
+// ===== REKAP PRESENSI SISWA (read-only) =====
+function muatPresensi() {
+  const kelas = document.getElementById('filterKelasPresensi').value;
+  const dari = document.getElementById('filterDariPresensi').value;
+  const sampai = document.getElementById('filterSampaiPresensi').value;
+  let url = API_URL + '?action=presensi_rekap_bk';
+  if (kelas) url += '&kelas=' + kelas;
+  if (dari) url += '&dari=' + dari;
+  if (sampai) url += '&sampai=' + sampai;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelPresensi');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      const merah = row.Alpa > 3 ? ' style="background:#fdecea;"' : '';
+      tbody.innerHTML += '<tr' + merah + '>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.Hadir + '</td>' +
+        '<td style="padding:8px;">' + row.Sakit + '</td>' +
+        '<td style="padding:8px;">' + row.Izin + '</td>' +
+        '<td style="padding:8px; font-weight:' + (row.Alpa > 3 ? '700' : '400') + ';">' + row.Alpa + '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+// ===== TES/PSIKOTES =====
+function muatPsikotes() {
+  const kelas = document.getElementById('filterKelasPsikotes').value;
+  let url = API_URL + '?action=psikotes_list';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelPsikotes');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalTes + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JenisTes + '</td>' +
+        '<td style="padding:8px;">' + row.Penyelenggara + '</td>' +
+        '<td style="padding:8px;"><button onclick="editPsikotes(\'' + row.ID + '\')">Edit</button> <button onclick="hapusPsikotes(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormPsikotes() {
+  document.getElementById('formPsikotes').reset();
+  document.getElementById('psikotesId').value = '';
+  document.getElementById('judulModalPsikotes').innerText = 'Data Tes Baru';
+  document.getElementById('modalPsikotes').style.display = 'flex';
+}
+
+function simpanPsikotes(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'psikotes_simpan',
+    id: document.getElementById('psikotesId').value,
+    nisn: document.getElementById('psikotesNisn').value,
+    namaSiswa: document.getElementById('psikotesNama').value,
+    kelas: document.getElementById('psikotesKelas').value,
+    tanggalTes: document.getElementById('psikotesTanggal').value,
+    jenisTes: document.getElementById('psikotesJenis').value,
+    penyelenggara: document.getElementById('psikotesPenyelenggara').value,
+    hasilRingkas: document.getElementById('psikotesHasil').value,
+    catatan: document.getElementById('psikotesCatatan').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalPsikotes');
+    muatPsikotes();
+  });
+}
+
+function editPsikotes(id) {
+  callApi(API_URL + '?action=psikotes_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('psikotesId').value = row.ID;
+    document.getElementById('psikotesNisn').value = row.NISN;
+    document.getElementById('psikotesNama').value = row.NamaSiswa;
+    document.getElementById('psikotesKelas').value = row.Kelas;
+    document.getElementById('psikotesTanggal').value = row.TanggalTes;
+    document.getElementById('psikotesJenis').value = row.JenisTes;
+    document.getElementById('psikotesPenyelenggara').value = row.Penyelenggara;
+    document.getElementById('psikotesHasil').value = row.HasilRingkas;
+    document.getElementById('psikotesCatatan').value = row.Catatan;
+    document.getElementById('judulModalPsikotes').innerText = 'Edit Data Tes';
+    document.getElementById('modalPsikotes').style.display = 'flex';
+  });
+}
+
+function hapusPsikotes(id) {
+  if (!confirm('Yakin hapus data tes ini?')) return;
+  callApiPost({ action: 'psikotes_hapus', id: id }, function() { muatPsikotes(); });
+}
+
+// ===== LAPORAN BK =====
+function muatLaporan() {
+  const dari = document.getElementById('laporanDari').value;
+  const sampai = document.getElementById('laporanSampai').value;
+  let url = API_URL + '?action=laporan_bk';
+  if (dari) url += '&dari=' + dari;
+  if (sampai) url += '&sampai=' + sampai;
+
+  callApi(url, function(res) {
+    const r = res.rekap;
+    const statGrid = document.getElementById('laporanStatGrid');
+    statGrid.innerHTML =
+      '<div class="stat-card navy"><div><div class="stat-num">' + r.catatanKonseling + '</div><div class="stat-sub">Catatan Konseling</div></div></div>' +
+      '<div class="stat-card"><div><div class="stat-num">' + r.rujukanKasus + '</div><div class="stat-sub">Rujukan Kasus</div></div></div>' +
+      '<div class="stat-card"><div><div class="stat-num">' + r.homeVisit + '</div><div class="stat-sub">Home Visit</div></div></div>' +
+      '<div class="stat-card mustard"><div><div class="stat-num">' + r.kasusPelanggaran + '</div><div class="stat-sub">Kasus Pelanggaran</div></div></div>' +
+      '<div class="stat-card"><div><div class="stat-num">' + r.bimbinganKlasikal + '</div><div class="stat-sub">Bimbingan Klasikal</div></div></div>' +
+      '<div class="stat-card"><div><div class="stat-num">' + r.suratPanggilan + '</div><div class="stat-sub">Surat Panggilan</div></div></div>' +
+      '<div class="stat-card"><div><div class="stat-num">' + r.tesPsikotes + '</div><div class="stat-sub">Tes/Psikotes</div></div></div>';
+
+    const tbodyMinatBakat = document.getElementById('tabelLaporanMinatBakat');
+    tbodyMinatBakat.innerHTML = '';
+    if (!res.rekapMinatBakat || !res.rekapMinatBakat.length) {
+      tbodyMinatBakat.innerHTML = '<tr><td colspan="3" style="padding:12px; color:var(--text-muted);">Belum ada data Minat Bakat pada rentang ini.</td></tr>';
+    } else {
+      res.rekapMinatBakat.forEach(function(row) {
+        const sorot = row.statusWadah === 'belum-ada' ? ' style="background:#fdecea;"' : '';
+        tbodyMinatBakat.innerHTML += '<tr' + sorot + '>' +
+          '<td style="padding:8px;">' + row.kategori + '</td>' +
+          '<td style="padding:8px; font-weight:700;">' + row.jumlahSiswa + '</td>' +
+          '<td style="padding:8px;">' + row.statusWadah + (row.statusWadah === 'belum-ada' ? ' ⚠️' : '') + '</td>' +
+          '</tr>';
+      });
+    }
+    const tbodyKonseling = document.getElementById('tabelLaporanKonseling');
+    tbodyKonseling.innerHTML = '';
+    res.detail.catatanKonseling.forEach(function(row) {
+      tbodyKonseling.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalKonseling + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.KategoriMasalah + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '</tr>';
+    });
+
+    const tbodyPelanggaran = document.getElementById('tabelLaporanPelanggaran');
+    tbodyPelanggaran.innerHTML = '';
+    res.detail.kasusPelanggaran.forEach(function(row) {
+      tbodyPelanggaran.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalKejadian + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JenisPelanggaran + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+// ===== PROGRAM TAHUNAN/SEMESTER BK =====
+function muatProgrambk() {
+  const tahun = document.getElementById('filterTahunProgrambk').value;
+  const semester = document.getElementById('filterSemesterProgrambk').value;
+  let url = API_URL + '?action=programbk_list';
+  if (tahun) url += '&tahunAjaran=' + encodeURIComponent(tahun);
+  if (semester) url += '&semester=' + semester;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelProgrambk');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.Semester + ' ' + row.TahunAjaran + '</td>' +
+        '<td style="padding:8px;">' + row.BidangLayanan + '</td>' +
+        '<td style="padding:8px;">' + row.JenisLayanan + '</td>' +
+        '<td style="padding:8px;">' + row.SasaranKelas + '</td>' +
+        '<td style="padding:8px;">' + row.WaktuPelaksanaan + '</td>' +
+        '<td style="padding:8px;"><button onclick="editProgrambk(\'' + row.ID + '\')">Edit</button> <button onclick="hapusProgrambk(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormProgrambk() {
+  document.getElementById('formProgrambk').reset();
+  document.getElementById('programbkId').value = '';
+  document.getElementById('judulModalProgrambk').innerText = 'Program BK Baru';
+  document.getElementById('modalProgrambk').style.display = 'flex';
+}
+
+function simpanProgrambk(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'programbk_simpan',
+    id: document.getElementById('programbkId').value,
+    tahunAjaran: document.getElementById('programbkTahun').value,
+    semester: document.getElementById('programbkSemester').value,
+    bidangLayanan: document.getElementById('programbkBidang').value,
+    jenisLayanan: document.getElementById('programbkJenis').value,
+    tujuan: document.getElementById('programbkTujuan').value,
+    sasaranKelas: document.getElementById('programbkSasaran').value,
+    waktuPelaksanaan: document.getElementById('programbkWaktu').value,
+    keterangan: document.getElementById('programbkKeterangan').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalProgrambk');
+    muatProgrambk();
+  });
+}
+
+function editProgrambk(id) {
+  callApi(API_URL + '?action=programbk_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('programbkId').value = row.ID;
+    document.getElementById('programbkTahun').value = row.TahunAjaran;
+    document.getElementById('programbkSemester').value = row.Semester;
+    document.getElementById('programbkBidang').value = row.BidangLayanan;
+    document.getElementById('programbkJenis').value = row.JenisLayanan;
+    document.getElementById('programbkTujuan').value = row.Tujuan;
+    document.getElementById('programbkSasaran').value = row.SasaranKelas;
+    document.getElementById('programbkWaktu').value = row.WaktuPelaksanaan;
+    document.getElementById('programbkKeterangan').value = row.Keterangan;
+    document.getElementById('judulModalProgrambk').innerText = 'Edit Program BK';
+    document.getElementById('modalProgrambk').style.display = 'flex';
+  });
+}
+
+function hapusProgrambk(id) {
+  if (!confirm('Yakin hapus program ini?')) return;
+  callApiPost({ action: 'programbk_hapus', id: id }, function() { muatProgrambk(); });
+}
+
+// ===== KASUS PELANGGARAN =====
+function muatPelanggaran() {
+  const kelas = document.getElementById('filterKelasPelanggaran').value;
+  const status = document.getElementById('filterStatusPelanggaran').value;
+  let url = API_URL + '?action=pelanggaran_list';
+  if (kelas) url += '&kelas=' + kelas;
+  if (status) url += '&status=' + encodeURIComponent(status);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelPelanggaran');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalKejadian + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JenisPelanggaran + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '<td style="padding:8px;"><button onclick="editPelanggaran(\'' + row.ID + '\')">Edit</button> <button onclick="hapusPelanggaran(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormPelanggaran() {
+  document.getElementById('formPelanggaran').reset();
+  document.getElementById('pelanggaranId').value = '';
+  document.getElementById('judulModalPelanggaran').innerText = 'Kasus Pelanggaran Baru';
+  document.getElementById('modalPelanggaran').style.display = 'flex';
+}
+
+function simpanPelanggaran(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'pelanggaran_simpan',
+    id: document.getElementById('pelanggaranId').value,
+    nisn: document.getElementById('pelanggaranNisn').value,
+    namaSiswa: document.getElementById('pelanggaranNama').value,
+    kelas: document.getElementById('pelanggaranKelas').value,
+    tanggalKejadian: document.getElementById('pelanggaranTanggal').value,
+    jenisPelanggaran: document.getElementById('pelanggaranJenis').value,
+    kategoriPelanggaran: document.getElementById('pelanggaranKategori').value,
+    kronologi: document.getElementById('pelanggaranKronologi').value,
+    tindakanDiberikan: document.getElementById('pelanggaranTindakan').value,
+    saksi: document.getElementById('pelanggaranSaksi').value,
+    status: document.getElementById('pelanggaranStatus').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalPelanggaran');
+    muatPelanggaran();
+  });
+}
+
+function editPelanggaran(id) {
+  callApi(API_URL + '?action=pelanggaran_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('pelanggaranId').value = row.ID;
+    document.getElementById('pelanggaranNisn').value = row.NISN;
+    document.getElementById('pelanggaranNama').value = row.NamaSiswa;
+    document.getElementById('pelanggaranKelas').value = row.Kelas;
+    document.getElementById('pelanggaranTanggal').value = row.TanggalKejadian;
+    document.getElementById('pelanggaranJenis').value = row.JenisPelanggaran;
+    document.getElementById('pelanggaranKategori').value = row.KategoriPelanggaran;
+    document.getElementById('pelanggaranKronologi').value = row.Kronologi;
+    document.getElementById('pelanggaranTindakan').value = row.TindakanDiberikan;
+    document.getElementById('pelanggaranSaksi').value = row.Saksi;
+    document.getElementById('pelanggaranStatus').value = row.Status;
+    document.getElementById('judulModalPelanggaran').innerText = 'Edit Kasus Pelanggaran';
+    document.getElementById('modalPelanggaran').style.display = 'flex';
+  });
+}
+
+function hapusPelanggaran(id) {
+  if (!confirm('Yakin hapus kasus pelanggaran ini?')) return;
+  callApiPost({ action: 'pelanggaran_hapus', id: id }, function() { muatPelanggaran(); });
+}
+
+// ===== POIN PELANGGARAN/REWARD =====
+function muatPoinRekap() {
+  const kelas = document.getElementById('filterKelasPoin').value;
+  let url = API_URL + '?action=poin_rekap';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelPoinRekap');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      const warna = row.TotalPoin < 0 ? 'color:#c0392b; font-weight:700;' : 'color:#2e7d32; font-weight:700;';
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px; ' + warna + '">' + row.TotalPoin + '</td>' +
+        '</tr>';
+    });
+  });
+  muatPoinRiwayat();
+}
+
+function muatPoinRiwayat() {
+  const kelas = document.getElementById('filterKelasPoin').value;
+  let url = API_URL + '?action=poin_list';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelPoinRiwayat');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.Tanggal + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Jenis + '</td>' +
+        '<td style="padding:8px;">' + row.Keterangan + '</td>' +
+        '<td style="padding:8px;">' + row.Poin + '</td>' +
+        '<td style="padding:8px;"><button onclick="hapusPoin(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormPoin() {
+  document.getElementById('formPoin').reset();
+  document.getElementById('poinId').value = '';
+  document.getElementById('modalPoin').style.display = 'flex';
+}
+
+function simpanPoin(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'poin_simpan',
+    id: document.getElementById('poinId').value,
+    nisn: document.getElementById('poinNisn').value,
+    namaSiswa: document.getElementById('poinNama').value,
+    kelas: document.getElementById('poinKelas').value,
+    tanggal: document.getElementById('poinTanggal').value,
+    jenis: document.getElementById('poinJenis').value,
+    keterangan: document.getElementById('poinKeterangan').value,
+    poin: document.getElementById('poinNilai').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalPoin');
+    muatPoinRekap();
+  });
+}
+
+function hapusPoin(id) {
+  if (!confirm('Yakin hapus catatan poin ini?')) return;
+  callApiPost({ action: 'poin_hapus', id: id }, function() { muatPoinRekap(); });
+}
+
+// ===== HOME VISIT =====
+function muatHomevisit() {
+  const kelas = document.getElementById('filterKelasHomevisit').value;
+  let url = API_URL + '?action=homevisit_list';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelHomevisit');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalKunjungan + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.TujuanKunjungan + '</td>' +
+        '<td style="padding:8px;">' + (row.YangDitemui || '-') + '</td>' +
+        '<td style="padding:8px;"><button onclick="editHomevisit(\'' + row.ID + '\')">Edit</button> <button onclick="hapusHomevisit(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormHomevisit() {
+  document.getElementById('formHomevisit').reset();
+  document.getElementById('homevisitId').value = '';
+  document.getElementById('judulModalHomevisit').innerText = 'Catatan Home Visit Baru';
+  document.getElementById('modalHomevisit').style.display = 'flex';
+}
+
+function simpanHomevisit(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'homevisit_simpan',
+    id: document.getElementById('homevisitId').value,
+    nisn: document.getElementById('homevisitNisn').value,
+    namaSiswa: document.getElementById('homevisitNama').value,
+    kelas: document.getElementById('homevisitKelas').value,
+    tanggalKunjungan: document.getElementById('homevisitTanggal').value,
+    alamatDikunjungi: document.getElementById('homevisitAlamat').value,
+    tujuanKunjungan: document.getElementById('homevisitTujuan').value,
+    yangDitemui: document.getElementById('homevisitYangDitemui').value,
+    hasilKunjungan: document.getElementById('homevisitHasil').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalHomevisit');
+    muatHomevisit();
+  });
+}
+
+function editHomevisit(id) {
+  callApi(API_URL + '?action=homevisit_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('homevisitId').value = row.ID;
+    document.getElementById('homevisitNisn').value = row.NISN;
+    document.getElementById('homevisitNama').value = row.NamaSiswa;
+    document.getElementById('homevisitKelas').value = row.Kelas;
+    document.getElementById('homevisitTanggal').value = row.TanggalKunjungan;
+    document.getElementById('homevisitAlamat').value = row.AlamatDikunjungi;
+    document.getElementById('homevisitTujuan').value = row.TujuanKunjungan;
+    document.getElementById('homevisitYangDitemui').value = row.YangDitemui;
+    document.getElementById('homevisitHasil').value = row.HasilKunjungan;
+    document.getElementById('judulModalHomevisit').innerText = 'Edit Home Visit';
+    document.getElementById('modalHomevisit').style.display = 'flex';
+  });
+}
+
+function hapusHomevisit(id) {
+  if (!confirm('Yakin hapus catatan Home Visit ini?')) return;
+  callApiPost({ action: 'homevisit_hapus', id: id }, function() { muatHomevisit(); });
+}
+
+// ===== DATA SISWA BINAAN (read-only) =====
+function muatSiswaBinaan() {
+  const kelas = document.getElementById('filterKelasSiswaBinaan').value;
+  let url = API_URL + '?action=siswabinaan_list';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelSiswaBinaan');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.NISN + '</td>' +
+        '<td style="padding:8px;">' + row.NamaLengkap + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JumlahKonseling + '</td>' +
+        '<td style="padding:8px;">' + row.JumlahKasus + '</td>' +
+        '<td style="padding:8px;">' + (row.KecerdasanDominan ?
+          row.KecerdasanDominan + ' <button onclick="alert(\'' + row.HasilTeksMinat.replace(/'/g, "\\'").replace(/\n/g, ' ') + '\')">Lihat</button>'
+          : '<span style="color:var(--text-muted);">Belum isi</span>') + '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+// ===== BIMBINGAN KLASIKAL =====
+function muatKlasikal() {
+  const kelas = document.getElementById('filterKelasKlasikal').value;
+  let url = API_URL + '?action=klasikal_list';
+  if (kelas) url += '&kelas=' + kelas;
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelKlasikal');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + formatTgl(row.TanggalLayanan) + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + (row.JamKe || '-') + '</td>' +
+        '<td style="padding:8px;">' + row.Topik + '</td>' +
+        '<td style="padding:8px; max-width:280px;">' + (row.TujuanLayanan || '-') + '</td>' +
+        '<td style="padding:8px;">' + (row.MetodeLayanan || '-') + '</td>' +
+        '<td style="padding:8px;"><button onclick="editKlasikal(\'' + row.ID + '\')">Edit</button> <button onclick="hapusKlasikal(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function generateJadwalKelasX() {
+  if (!confirm('Buat jadwal Bimbingan Klasikal Kelas X otomatis (Agustus-November, mingguan, urut berdasar kebutuhan hasil angket AKPD)?')) return;
+  callApiPost({ action: 'klasikal_generate_x', guruBK: sesiAktif.namaLengkap }, function(res) {
+    alert(res.message || (res.success ? 'Jadwal berhasil dibuat' : 'Gagal membuat jadwal'));
+    muatKlasikal();
+  });
+}
+
+function muatTopikBelumTerpakai() {
+  const kelas = document.getElementById('filterKelasTopikBelum').value;
+  callApi(API_URL + '?action=klasikal_topik_belum_terpakai&kelas=' + kelas, function(res) {
+    const tbody = document.getElementById('tabelTopikBelum');
+    tbody.innerHTML = '';
+    if (!res.data.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="padding:12px; color:var(--text-muted);">Semua topik sudah terpakai.</td></tr>';
+      return;
+    }
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.BidangLayanan + '</td>' +
+        '<td style="padding:8px;">' + row.JenisLayanan + '</td>' +
+        '<td style="padding:8px;">' + row.Tujuan + '</td>' +
+        '<td style="padding:8px;">' +
+          '<button onclick="pakaiTopik(\'' + kelas + '\', \'' + row.JenisLayanan.replace(/'/g, "\\'") + '\', \'' + row.Tujuan.replace(/'/g, "\\'") + '\')">Pakai Topik Ini</button> ' +
+          '<button onclick="lewatiTopik(\'' + kelas + '\', \'' + row.JenisLayanan.replace(/'/g, "\\'") + '\', \'' + row.Tujuan.replace(/'/g, "\\'") + '\')">Hapus</button>' +
+        '</td>' +
+        '</tr>';
+    });
+  });
+}
+
+function lewatiTopik(kelas, jenisLayanan, tujuan) {
+  if (!confirm('Lewati topik ini dari daftar? Tidak akan dijadwalkan, tapi tetap tersimpan sebagai catatan (bisa dihapus permanen nanti lewat tabel Bimbingan Klasikal kalau perlu).')) return;
+  callApiPost({
+    action: 'klasikal_simpan',
+    tanggalLayanan: '', kelas: kelas, jamKe: '',
+    topik: jenisLayanan, tujuanLayanan: tujuan,
+    metodeLayanan: '(Dilewati)', hasilEvaluasi: 'Topik ini sengaja dilewati/tidak dipakai',
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    muatTopikBelumTerpakai();
+    muatKlasikal();
+  });
+}
+
+function pakaiTopik(kelas, jenisLayanan, tujuan) {
+  bukaFormKlasikal();
+  document.getElementById('klasikalKelas').value = kelas;
+  document.getElementById('klasikalTopik').value = jenisLayanan;
+  document.getElementById('klasikalTujuan').value = tujuan;
+}
+
+function bukaFormKlasikal() {
+  document.getElementById('formKlasikal').reset();
+  document.getElementById('klasikalId').value = '';
+  document.getElementById('judulModalKlasikal').innerText = 'Layanan Klasikal Baru';
+  document.getElementById('modalKlasikal').style.display = 'flex';
+}
+
+function simpanKlasikal(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'klasikal_simpan',
+    id: document.getElementById('klasikalId').value,
+    tanggalLayanan: document.getElementById('klasikalTanggal').value,
+    kelas: document.getElementById('klasikalKelas').value,
+    jamKe: document.getElementById('klasikalJamKe').value,
+    topik: document.getElementById('klasikalTopik').value,
+    tujuanLayanan: document.getElementById('klasikalTujuan').value,
+    metodeLayanan: document.getElementById('klasikalMetode').value,
+    hasilEvaluasi: document.getElementById('klasikalEvaluasi').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalKlasikal');
+    muatKlasikal();
+  });
+}
+
+function editKlasikal(id) {
+  callApi(API_URL + '?action=klasikal_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('klasikalId').value = row.ID;
+    document.getElementById('klasikalTanggal').value = row.TanggalLayanan;
+    document.getElementById('klasikalKelas').value = row.Kelas;
+    document.getElementById('klasikalJamKe').value = row.JamKe;
+    document.getElementById('klasikalTopik').value = row.Topik;
+    document.getElementById('klasikalTujuan').value = row.TujuanLayanan;
+    document.getElementById('klasikalMetode').value = row.MetodeLayanan;
+    document.getElementById('klasikalEvaluasi').value = row.HasilEvaluasi;
+    document.getElementById('judulModalKlasikal').innerText = 'Edit Layanan Klasikal';
+    document.getElementById('modalKlasikal').style.display = 'flex';
+  });
+}
+
+function hapusKlasikal(id) {
+  if (!confirm('Yakin hapus layanan klasikal ini?')) return;
+  callApiPost({ action: 'klasikal_hapus', id: id }, function() { muatKlasikal(); });
+}
+
+// ===== SURAT PANGGILAN ORANG TUA =====
+function togglePerihalLainnya() {
+  const val = document.getElementById('suratPerihal').value;
+  document.getElementById('wrapPerihalLainnya').style.display = (val === 'Lainnya') ? 'block' : 'none';
+}
+
+function muatSurat() {
+  const status = document.getElementById('filterStatusSurat').value;
+  let url = API_URL + '?action=surat_panggilan_list';
+  if (status) url += '&status=' + encodeURIComponent(status);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelSurat');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      const perihalTampil = row.Perihal === 'Lainnya' ? row.PerihalLainnya : row.Perihal;
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalPanggilan + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.NamaOrangTua + '</td>' +
+        '<td style="padding:8px;">' + perihalTampil + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '<td style="padding:8px;"><button onclick="editSurat(\'' + row.ID + '\')">Edit</button> <button onclick="hapusSurat(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormSurat() {
+  document.getElementById('formSurat').reset();
+  document.getElementById('suratId').value = '';
+  document.getElementById('wrapPerihalLainnya').style.display = 'none';
+  document.getElementById('judulModalSurat').innerText = 'Surat Panggilan Baru';
+  document.getElementById('modalSurat').style.display = 'flex';
+}
+
+function simpanSurat(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'surat_panggilan_simpan',
+    id: document.getElementById('suratId').value,
+    nisn: document.getElementById('suratNisn').value,
+    namaSiswa: document.getElementById('suratNama').value,
+    kelas: document.getElementById('suratKelas').value,
+    namaOrangTua: document.getElementById('suratOrangTua').value,
+    tanggalPanggilan: document.getElementById('suratTanggal').value,
+    jamPanggilan: document.getElementById('suratJam').value,
+    perihal: document.getElementById('suratPerihal').value,
+    perihalLainnya: document.getElementById('suratPerihalLainnya').value,
+    status: document.getElementById('suratStatus').value,
+    keterangan: document.getElementById('suratKeterangan').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalSurat');
+    muatSurat();
+  });
+}
+
+function editSurat(id) {
+  callApi(API_URL + '?action=surat_panggilan_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('suratId').value = row.ID;
+    document.getElementById('suratNisn').value = row.NISN;
+    document.getElementById('suratNama').value = row.NamaSiswa;
+    document.getElementById('suratKelas').value = row.Kelas;
+    document.getElementById('suratOrangTua').value = row.NamaOrangTua;
+    document.getElementById('suratTanggal').value = row.TanggalPanggilan;
+    document.getElementById('suratJam').value = row.JamPanggilan;
+    document.getElementById('suratPerihal').value = row.Perihal;
+    document.getElementById('suratPerihalLainnya').value = row.PerihalLainnya;
+    togglePerihalLainnya();
+    document.getElementById('suratStatus').value = row.Status;
+    document.getElementById('suratKeterangan').value = row.Keterangan;
+    document.getElementById('judulModalSurat').innerText = 'Edit Surat Panggilan';
+    document.getElementById('modalSurat').style.display = 'flex';
+  });
+}
+
+function hapusSurat(id) {
+  if (!confirm('Yakin hapus surat panggilan ini?')) return;
+  callApiPost({ action: 'surat_panggilan_hapus', id: id }, function() { muatSurat(); });
+}
+
+// ===== CATATAN KONSELING =====
+function muatKonseling() {
+  const kelas = document.getElementById('filterKelasKonseling').value;
+  const status = document.getElementById('filterStatusKonseling').value;
+  let url = API_URL + '?action=konseling_list';
+  if (kelas) url += '&kelas=' + kelas;
+  if (status) url += '&status=' + encodeURIComponent(status);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelKonseling');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalKonseling + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.JenisKonseling + '</td>' +
+        '<td style="padding:8px;">' + row.KategoriMasalah + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '<td style="padding:8px;"><button onclick="editKonseling(\'' + row.ID + '\')">Edit</button> <button onclick="hapusKonseling(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormKonseling() {
+  document.getElementById('formKonseling').reset();
+  document.getElementById('konselingId').value = '';
+  document.getElementById('judulModalKonseling').innerText = 'Catatan Konseling Baru';
+  document.getElementById('modalKonseling').style.display = 'flex';
+}
+
+function simpanKonseling(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'konseling_simpan',
+    id: document.getElementById('konselingId').value,
+    nisn: document.getElementById('konselingNisn').value,
+    namaSiswa: document.getElementById('konselingNama').value,
+    kelas: document.getElementById('konselingKelas').value,
+    tanggalKonseling: document.getElementById('konselingTanggal').value,
+    jenisKonseling: document.getElementById('konselingJenis').value,
+    kategoriMasalah: document.getElementById('konselingKategori').value,
+    uraianMasalah: document.getElementById('konselingUraian').value,
+    tindakLanjut: document.getElementById('konselingTindakLanjut').value,
+    status: document.getElementById('konselingStatus').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function(res) {
+    tutupModal('modalKonseling');
+    muatKonseling();
+  });
+}
+
+function editKonseling(id) {
+  callApi(API_URL + '?action=konseling_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('konselingId').value = row.ID;
+    document.getElementById('konselingNisn').value = row.NISN;
+    document.getElementById('konselingNama').value = row.NamaSiswa;
+    document.getElementById('konselingKelas').value = row.Kelas;
+    document.getElementById('konselingTanggal').value = row.TanggalKonseling;
+    document.getElementById('konselingJenis').value = row.JenisKonseling;
+    document.getElementById('konselingKategori').value = row.KategoriMasalah;
+    document.getElementById('konselingUraian').value = row.UraianMasalah;
+    document.getElementById('konselingTindakLanjut').value = row.TindakLanjut;
+    document.getElementById('konselingStatus').value = row.Status;
+    document.getElementById('judulModalKonseling').innerText = 'Edit Catatan Konseling';
+    document.getElementById('modalKonseling').style.display = 'flex';
+  });
+}
+
+function hapusKonseling(id) {
+  if (!confirm('Yakin hapus catatan konseling ini?')) return;
+  callApiPost({ action: 'konseling_hapus', id: id }, function() { muatKonseling(); });
+}
+
+// ===== RUJUKAN KASUS =====
+function muatRujukan() {
+  const kelas = document.getElementById('filterKelasRujukan').value;
+  const status = document.getElementById('filterStatusRujukan').value;
+  let url = API_URL + '?action=rujukan_list';
+  if (kelas) url += '&kelas=' + kelas;
+  if (status) url += '&status=' + encodeURIComponent(status);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelRujukan');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + row.TanggalRujukan + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.Kelas + '</td>' +
+        '<td style="padding:8px;">' + row.DirujukKe + '</td>' +
+        '<td style="padding:8px;">' + row.StatusRujukan + '</td>' +
+        '<td style="padding:8px;"><button onclick="editRujukan(\'' + row.ID + '\')">Edit</button> <button onclick="hapusRujukan(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormRujukan() {
+  document.getElementById('formRujukan').reset();
+  document.getElementById('rujukanId').value = '';
+  document.getElementById('judulModalRujukan').innerText = 'Rujukan Kasus Baru';
+  document.getElementById('modalRujukan').style.display = 'flex';
+}
+
+function simpanRujukan(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'rujukan_simpan',
+    id: document.getElementById('rujukanId').value,
+    nisn: document.getElementById('rujukanNisn').value,
+    namaSiswa: document.getElementById('rujukanNama').value,
+    kelas: document.getElementById('rujukanKelas').value,
+    tanggalRujukan: document.getElementById('rujukanTanggal').value,
+    asalRujukan: document.getElementById('rujukanAsal').value,
+    dirujukKe: document.getElementById('rujukanDirujukKe').value,
+    alasanRujukan: document.getElementById('rujukanAlasan').value,
+    statusRujukan: document.getElementById('rujukanStatus').value,
+    hasilRujukan: document.getElementById('rujukanHasil').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalRujukan');
+    muatRujukan();
+  });
+}
+
+function editRujukan(id) {
+  callApi(API_URL + '?action=rujukan_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('rujukanId').value = row.ID;
+    document.getElementById('rujukanNisn').value = row.NISN;
+    document.getElementById('rujukanNama').value = row.NamaSiswa;
+    document.getElementById('rujukanKelas').value = row.Kelas;
+    document.getElementById('rujukanTanggal').value = row.TanggalRujukan;
+    document.getElementById('rujukanAsal').value = row.AsalRujukan;
+    document.getElementById('rujukanDirujukKe').value = row.DirujukKe;
+    document.getElementById('rujukanAlasan').value = row.AlasanRujukan;
+    document.getElementById('rujukanStatus').value = row.StatusRujukan;
+    document.getElementById('rujukanHasil').value = row.HasilRujukan;
+    document.getElementById('judulModalRujukan').innerText = 'Edit Rujukan Kasus';
+    document.getElementById('modalRujukan').style.display = 'flex';
+  });
+}
+
+function hapusRujukan(id) {
+  if (!confirm('Yakin hapus rujukan kasus ini?')) return;
+  callApiPost({ action: 'rujukan_hapus', id: id }, function() { muatRujukan(); });
+}
+
+function hapusJadwalKlasikal(kelas) {
+  if (!confirm('Hapus SEMUA jadwal Bimbingan Klasikal Kelas ' + kelas + '? Tindakan ini tidak bisa dibatalkan.')) return;
+  callApiPost({ action: 'klasikal_hapus_kelas', kelas: kelas }, function(res) {
+    alert(res.message);
+    muatKlasikal();
+  });
+}
+
+function hapusHasilGenerateJadwalBK() {
+  if (!confirm('Hapus semua jadwal hasil Generate Otomatis? Catatan yang Bapak isi manual sendiri tidak akan terhapus.')) return;
+  callApiPost({ action: 'jadwalbk_hapus_generate' }, function(res) {
+    alert(res.message);
+    muatJadwal();
+  });
+}
+
+// ===== JADWAL BIMBINGAN/KONSELING =====
+function generateJadwalXIXII() {
+  if (!confirm('Buat jadwal Bimbingan Klasikal Kelas XI/XII? Tanggal akan dikosongkan, Bapak isi manual nanti.')) return;
+  callApiPost({ action: 'klasikal_generate_xi_xii', guruBK: sesiAktif.namaLengkap }, function(res) {
+    alert(res.message || (res.success ? 'Jadwal berhasil dibuat' : 'Gagal membuat jadwal'));
+    muatKlasikal();
+  });
+}
+
+function generateJadwalBKOtomatis() {
+  if (!confirm('Deteksi kebutuhan Bimbingan Kelompok & Konseling Individu dari hasil AKPD yang sudah masuk?')) return;
+  callApiPost({ action: 'jadwalbk_generate', guruBK: sesiAktif.namaLengkap }, function(res) {
+    alert(res.message || (res.success ? 'Jadwal berhasil dibuat' : 'Gagal membuat jadwal'));
+    muatJadwal();
+  });
+}
+
+function muatJadwal() {
+  const status = document.getElementById('filterStatusJadwal').value;
+  let url = API_URL + '?action=jadwalbk_list';
+  if (status) url += '&status=' + encodeURIComponent(status);
+
+  callApi(url, function(res) {
+    const tbody = document.getElementById('tabelJadwal');
+    tbody.innerHTML = '';
+    res.data.forEach(function(row) {
+      tbody.innerHTML += '<tr>' +
+        '<td style="padding:8px;">' + formatTgl(row.TanggalJadwal) + '</td>' +
+        '<td style="padding:8px;">' + (row.JamJadwal || '-') + '</td>' +
+        '<td style="padding:8px;">' + row.NamaSiswa + '</td>' +
+        '<td style="padding:8px;">' + row.JenisLayanan + '</td>' +
+        '<td style="padding:8px; max-width:280px;">' + (row.Keterangan || '-') + '</td>' +
+        '<td style="padding:8px;">' + row.Tempat + '</td>' +
+        '<td style="padding:8px;">' + row.Status + '</td>' +
+        '<td style="padding:8px;"><button onclick="editJadwal(\'' + row.ID + '\')">Edit</button> <button onclick="hapusJadwal(\'' + row.ID + '\')">Hapus</button></td>' +
+        '</tr>';
+    });
+  });
+}
+
+function bukaFormJadwal() {
+  document.getElementById('formJadwal').reset();
+  document.getElementById('jadwalId').value = '';
+  document.getElementById('judulModalJadwal').innerText = 'Jadwal Baru';
+  document.getElementById('modalJadwal').style.display = 'flex';
+}
+
+function simpanJadwal(event) {
+  event.preventDefault();
+  callApiPost({
+    action: 'jadwalbk_simpan',
+    id: document.getElementById('jadwalId').value,
+    nisn: document.getElementById('jadwalNisn').value,
+    namaSiswa: document.getElementById('jadwalNama').value,
+    kelas: document.getElementById('jadwalKelas').value,
+    tanggalJadwal: document.getElementById('jadwalTanggal').value,
+    jamJadwal: document.getElementById('jadwalJam').value,
+    jenisLayanan: document.getElementById('jadwalJenis').value,
+    tempat: document.getElementById('jadwalTempat').value,
+    status: document.getElementById('jadwalStatus').value,
+    keterangan: document.getElementById('jadwalKeterangan').value,
+    guruBK: sesiAktif.namaLengkap
+  }, function() {
+    tutupModal('modalJadwal');
+    muatJadwal();
+  });
+}
+
+function editJadwal(id) {
+  callApi(API_URL + '?action=jadwalbk_list', function(res) {
+    const row = res.data.find(function(r) { return r.ID == id; });
+    if (!row) return;
+    document.getElementById('jadwalId').value = row.ID;
+    document.getElementById('jadwalNisn').value = row.NISN;
+    document.getElementById('jadwalNama').value = row.NamaSiswa;
+    document.getElementById('jadwalKelas').value = row.Kelas;
+    document.getElementById('jadwalTanggal').value = row.TanggalJadwal;
+    document.getElementById('jadwalJam').value = row.JamJadwal;
+    document.getElementById('jadwalJenis').value = row.JenisLayanan;
+    document.getElementById('jadwalTempat').value = row.Tempat;
+    document.getElementById('jadwalStatus').value = row.Status;
+    document.getElementById('jadwalKeterangan').value = row.Keterangan;
+    document.getElementById('judulModalJadwal').innerText = 'Edit Jadwal';
+    document.getElementById('modalJadwal').style.display = 'flex';
+  });
+}
+
+function hapusJadwal(id) {
+  if (!confirm('Yakin hapus jadwal ini?')) return;
+  callApiPost({ action: 'jadwalbk_hapus', id: id }, function() { muatJadwal(); });
+}
+
+function muatPengumumanBK() {
+  callApi(API_URL + '?action=pengumuman_list&role=BK', function(res) {
+    pengumumanBK = res.data.map(function(row) {
+      return { id: row.ID, tanggal: row.Tanggal, judul: row.Judul, isi: row.Isi };
+    });
+
+    const wrap = document.getElementById('daftarPengumumanBK');
+    if (wrap) {
+      if (!res.data.length) {
+        wrap.innerHTML = '<div class="placeholder-box">Belum ada pengumuman untuk BK.</div>';
+      } else {
+        wrap.innerHTML = res.data.map(function(row) {
+          return '<div class="notice-item" style="margin-bottom:12px;">' +
+            '<div class="notice-icon" style="background:var(--mustard-soft)">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg>' +
+            '</div><div><div class="notice-title">' + row.Judul + '</div>' +
+            '<div class="notice-date">' + row.Tanggal + '</div>' +
+            (row.Isi ? '<div style="font-size:12.5px; color:#64748b; margin-top:4px;">' + row.Isi + '</div>' : '') +
+            '</div></div>';
+        }).join('');
+      }
+    }
+
+    renderKalender();
+    renderPapanPengumuman();
+    renderNotifikasi();
+  });
+}
+
+function tampilkanMenu(menu) {
+  document.querySelectorAll('.menu-section').forEach(function(el) { el.classList.remove('active'); });
+  const target = document.getElementById('menu-' + menu);
+  if (target) target.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(function(el) { el.classList.remove('active'); });
+  const navTarget = document.querySelector('.nav-item[data-menu="' + menu + '"]');
+  if (navTarget) navTarget.classList.add('active');
+
+  document.getElementById('pageTitle').textContent = judulMenu[menu] || 'Beranda';
+
+  // Auto-tutup sidebar di mode mobile setelah pilih menu
+  if (isMobileView()) {
+    sidebarEl.classList.remove('mobile-open');
+    sidebarBackdrop.classList.remove('show');
+  }
+  if (menu === 'konseling') muatKonseling();
+  if (menu === 'rujukan') muatRujukan();
+  if (menu === 'jadwal') muatJadwal();
+  if (menu === 'konseling') muatKonseling();
+  if (menu === 'rujukan') muatRujukan();
+  if (menu === 'jadwal') muatJadwal();
+  if (menu === 'akpd') { muatAkpd(); muatAngketSesi(); }
+  if (menu === 'homevisit') muatHomevisit();
+  if (menu === 'siswabinaan') muatSiswaBinaan();
+  if (menu === 'klasikal') muatKlasikal();
+  if (menu === 'programbk') muatProgrambk();
+  if (menu === 'pelanggaran') muatPelanggaran();
+  if (menu === 'poin') muatPoinRekap();
+  if (menu === 'psikotes') muatPsikotes();
+  if (menu === 'laporan') muatLaporan();
+  if (menu === 'pengumuman') {
+    localStorage.setItem('bkPengumumanTerakhirDibaca', new Date().toISOString());
+    muatPengumumanBK();
+    renderNotifikasi();
+  }
+}
+</script>
+</body>
+</html>
