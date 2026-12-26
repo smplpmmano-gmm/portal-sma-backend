@@ -374,7 +374,7 @@ function setupSemuaSheet() {
     'Prota': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan'],
     'Prosem': ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan'],
     'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan', 'KKTPAngka'],
-    'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru'],
+    'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -2663,14 +2663,17 @@ function catatanWaliKelasList(params) {
     return { success: false, error: 'Kelas/semester/tahun ajaran wajib diisi' };
   }
   const siswa = sheetToObjects('Siswa').filter(s => s.Kelas === params.kelas);
-  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru']);
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler']);
   const catatanSemua = sheetToObjects('CatatanWaliKelas').filter(c =>
     String(c.Semester) === String(params.semester) && String(c.TahunAjaran) === String(params.tahunAjaran)
   );
   const peta = {};
-  catatanSemua.forEach(c => { peta[c.NISN] = c.Catatan; });
-  const data = siswa.map(s => ({ nisn: s.NISN, nama: s.Nama, catatan: peta[s.NISN] || '' }))
-    .sort((a, b) => a.nama.localeCompare(b.nama));
+  catatanSemua.forEach(c => { peta[c.NISN] = c; });
+  const data = siswa.map(s => ({
+    nisn: s.NISN, nama: s.Nama,
+    catatan: (peta[s.NISN] && peta[s.NISN].Catatan) || '',
+    ekstrakurikuler: (peta[s.NISN] && peta[s.NISN].Ekstrakurikuler) || ''
+  })).sort((a, b) => a.nama.localeCompare(b.nama));
   return { success: true, data: data };
 }
 
@@ -2679,7 +2682,7 @@ function catatanWaliKelasSimpan(params) {
     return { success: false, error: 'Data tidak lengkap' };
   }
   const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
-  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru']);
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler']);
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
   const idx = {};
@@ -2696,10 +2699,13 @@ function catatanWaliKelasSimpan(params) {
 
   if (rowIndex === -1) {
     const id = 'CWK' + new Date().getTime() + Math.floor(Math.random() * 1000);
-    sheet.appendRow([id, params.nisn, params.kelas, params.semester, tahunAjaran, params.catatan || '', params.nip]);
+    sheet.appendRow([id, params.nisn, params.kelas, params.semester, tahunAjaran, params.catatan || '', params.nip, params.ekstrakurikuler || '']);
   } else {
     sheet.getRange(rowIndex + 1, idx.Catatan + 1).setValue(params.catatan || '');
     sheet.getRange(rowIndex + 1, idx.NIPGuru + 1).setValue(params.nip);
+    if (idx.Ekstrakurikuler !== undefined) {
+      sheet.getRange(rowIndex + 1, idx.Ekstrakurikuler + 1).setValue(params.ekstrakurikuler || '');
+    }
   }
   return { success: true, message: 'Catatan tersimpan' };
 }
@@ -2745,6 +2751,24 @@ function capaianTPList(params) {
 }
 
 // --- RAPOR PESERTA DIDIK (dicetak oleh Wali Kelas) ---
+/** Fase Kurikulum Merdeka dari tingkat kelas: X = E, XI/XII = F. */
+function faseDariKelas_(kelas) {
+  const tingkat = String(kelas || '').split('-')[0].trim().toUpperCase();
+  if (tingkat === 'X') return 'E';
+  if (tingkat === 'XI' || tingkat === 'XII') return 'F';
+  return '';
+}
+
+/** Nomor semester romawi di rapor, berjalan 1-6 sesuai tingkat: X=I/II, XI=III/IV, XII=V/VI. */
+function semesterRomawiRapor_(kelas, semester) {
+  const tingkat = String(kelas || '').split('-')[0].trim().toUpperCase();
+  const genap = String(semester) === '2';
+  if (tingkat === 'X') return genap ? 'II' : 'I';
+  if (tingkat === 'XI') return genap ? 'IV' : 'III';
+  if (tingkat === 'XII') return genap ? 'VI' : 'V';
+  return String(semester);
+}
+
 function raporSiswa(params) {
   if (!params.nisn || !params.semester || !params.tahunAjaran) {
     return { success: false, error: 'Siswa/semester/tahun ajaran wajib diisi' };
@@ -2754,48 +2778,50 @@ function raporSiswa(params) {
     return { success: false, error: 'Data siswa tidak ditemukan' };
   }
 
-  // --- Nilai + capaian TP per mapel ---
+  // --- Urutan & nomor mata pelajaran baku: ikuti urutan kemunculan Mapel di Jadwal untuk kelas ini ---
+  const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
+  const urutanMapel = [];
+  jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
+
+  // --- Nilai + capaian TP (narasi per-TP) per mapel ---
   const nilaiRows = sheetToObjects('Nilai').filter(n =>
     String(n.NISN) === String(params.nisn) &&
     String(n.Semester) === String(params.semester) && n.TahunAjaran === params.tahunAjaran
   );
   const semuaPA = sheetToObjects('PerangkatAjar');
-  const nilai = nilaiRows.map(n => {
+  let nilai = nilaiRows.map(n => {
     const paRows = semuaPA.filter(p =>
       p.Mapel === n.Mapel && p.Kelas === siswa.Kelas &&
       String(p.Semester) === String(params.semester) && p.TahunAjaran === params.tahunAjaran &&
       String(p.TP || '').trim() !== ''
     );
-    const tercapai = [], belumTercapai = [];
+    const baris = [];
     paRows.forEach((p, i) => {
       const kolom = 'TP' + (i + 1);
       const nilaiNum = parseFloat(n[kolom]);
       const kktpNum = parseFloat(p.KKTPAngka);
-      if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
-        if (nilaiNum >= kktpNum) tercapai.push(p.TP); else belumTercapai.push(p.TP);
-      }
+      if (isNaN(nilaiNum) || isNaN(kktpNum)) return;
+      const frasa = nilaiNum >= kktpNum ? 'menunjukkan pemahaman dalam' : 'membutuhkan bimbingan dalam';
+      baris.push(siswa.Nama + ' ' + frasa + ' ' + String(p.TP).trim().replace(/[.,]+$/, '') + ',');
     });
-    let deskripsi = '';
-    if (tercapai.length) deskripsi += 'Telah mencapai kompetensi: ' + tercapai.join('; ') + '. ';
-    if (belumTercapai.length) deskripsi += 'Perlu bimbingan pada: ' + belumTercapai.join('; ') + '.';
-    if (!deskripsi) deskripsi = '-';
-    return { mapel: n.Mapel, nilaiAkhir: n.NilaiAkhir, deskripsi: deskripsi };
-  }).sort((a, b) => a.mapel.localeCompare(b.mapel));
+    const urutanIdx = urutanMapel.indexOf(n.Mapel);
+    return {
+      mapel: n.Mapel,
+      noMapel: urutanIdx === -1 ? (urutanMapel.length + 1) : (urutanIdx + 1),
+      nilaiAkhir: n.NilaiAkhir,
+      capaianBaris: baris
+    };
+  }).sort((a, b) => a.noMapel - b.noMapel);
+  // Nomor tampil berurut 1..n sesuai posisi di Jadwal (mapel yang tak ada di Jadwal taruh di akhir, tetap diberi nomor lanjut)
+  nilai.forEach((n, i) => { n.noMapel = i + 1; });
 
   // --- Absensi (dihitung dari rentang tanggal semester, karena sheet Absensi belum punya kolom semester) ---
-  const thn = String(params.tahunAjaran).split('/').map(function(x){ return parseInt(x, 10); });
-  const y1 = thn[0], y2 = thn[1] || (y1 + 1);
-  let mulai, selesai;
-  if (String(params.semester) === '1') {
-    mulai = new Date(y1, 6, 1); selesai = new Date(y1, 11, 31, 23, 59, 59);
-  } else {
-    mulai = new Date(y2, 0, 1); selesai = new Date(y2, 5, 30, 23, 59, 59);
-  }
+  const rentang = rentangSemester_(params.semester, params.tahunAjaran);
   const absensiRows = sheetToObjects('Absensi').filter(function(a) {
     if (String(a.NISN) !== String(params.nisn)) return false;
     const tgl = (a.Tanggal instanceof Date) ? a.Tanggal : new Date(a.Tanggal);
     if (isNaN(tgl.getTime())) return false;
-    return tgl >= mulai && tgl <= selesai;
+    return tgl >= rentang.mulai && tgl <= rentang.selesai;
   });
   const absensi = { sakit: 0, izin: 0, alpa: 0 };
   absensiRows.forEach(function(a) {
@@ -2805,20 +2831,48 @@ function raporSiswa(params) {
     else if (st.indexOf('alpa') !== -1 || st.indexOf('tanpa') !== -1) absensi.alpa++;
   });
 
-  // --- Catatan Wali Kelas ---
+  // --- Catatan Wali Kelas & Ekstrakurikuler ---
   const catatanRow = sheetToObjects('CatatanWaliKelas').find(c =>
     String(c.NISN) === String(params.nisn) &&
     String(c.Semester) === String(params.semester) && c.TahunAjaran === params.tahunAjaran
   );
+  const ekstrakurikuler = [];
+  if (catatanRow && catatanRow.Ekstrakurikuler) {
+    String(catatanRow.Ekstrakurikuler).split('\n').forEach(function(baris) {
+      baris = baris.trim();
+      if (!baris) return;
+      const parts = baris.split(':');
+      const nama = parts[0] ? parts[0].trim() : baris;
+      const ket = parts.length > 1 ? parts.slice(1).join(':').trim() : 'Baik';
+      ekstrakurikuler.push({ nama: nama, keterangan: ket || 'Baik' });
+    });
+  }
+
+  // --- Wali Kelas & Kepala Sekolah (untuk tanda tangan) ---
+  const semuaGuru = sheetToObjects('Guru');
+  const waliKelasGuru = semuaGuru.find(g => g.KelasWali === siswa.Kelas);
+  const kepsek = semuaGuru.find(g => String(g.JenisTugas || '').trim() === 'Kepala Sekolah');
+
+  // --- Tempat & tanggal cetak rapor (Pengaturan Admin) ---
+  const pengaturan = sheetToObjects('Pengaturan');
+  const ambilPengaturan = (key) => { const p = pengaturan.find(x => x.Key === key); return p ? p.Value : ''; };
 
   return {
     success: true,
     siswa: siswa,
+    fase: faseDariKelas_(siswa.Kelas),
     semester: params.semester,
+    semesterRomawi: semesterRomawiRapor_(siswa.Kelas, params.semester),
     tahunAjaran: params.tahunAjaran,
     nilai: nilai,
     absensi: absensi,
-    catatanWali: catatanRow ? catatanRow.Catatan : ''
+    catatanWali: catatanRow ? catatanRow.Catatan : '',
+    ekstrakurikuler: ekstrakurikuler,
+    waliKelas: waliKelasGuru ? { nama: waliKelasGuru.Nama, nip: waliKelasGuru.NIP } : null,
+    kepalaSekolah: kepsek ? { nama: kepsek.Nama, nip: kepsek.NIP } : null,
+    tempatRapor: ambilPengaturan('TempatRapor') || 'Mano',
+    tanggalRapor: ambilPengaturan('TanggalRapor') || '',
+    orangTuaNama: siswa.NamaAyah || siswa.NamaOrangTuaWali || siswa.NamaIbu || siswa.NamaWali || ''
   };
 }
 
