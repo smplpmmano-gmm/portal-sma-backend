@@ -312,6 +312,8 @@ function routeAction(action, params) {
     case 'poin_siswaByNISN': return poinSiswaByNISN(params.nisn);
     case 'pengajuanIzin_simpan': return pengajuanIzinSimpan(params);
     case 'apel_daftarKelas': return apelDaftarKelas();
+    case 'piket_hariIni': return piketHariIni();
+    case 'piket_semua': return piketSemua();
     case 'apel_ceklisHariIni': return apelCeklisHariIni({ parameter: params });
     case 'apel_simpanPagi': return apelSimpanPagi(params);
     case 'apel_simpanIstirahat': return apelSimpanIstirahat(params);
@@ -352,6 +354,7 @@ function setupSemuaSheet() {
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
+    'JadwalPiket': ['Hari', 'Guru1', 'Guru2'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -593,6 +596,19 @@ function setupSheetAbsensiApel() {
     sheet.setFrozenRows(1);
   }
   Logger.log('Setup sheet AbsensiApel selesai.');
+}
+
+/**
+ * Jadwal Piket (Hari -> 2 nama guru), hanya info tampilan, tidak mengunci akses menu manapun.
+ */
+const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+function piketHariIni() {
+  const hari = HARI_INDO[new Date().getDay()];
+  const baris = sheetToObjects('JadwalPiket').find(function(r) { return r.Hari === hari; });
+  return { success: true, hari: hari, guru1: baris ? (baris.Guru1 || '') : '', guru2: baris ? (baris.Guru2 || '') : '' };
+}
+function piketSemua() {
+  return { success: true, data: sheetToObjects('JadwalPiket') };
 }
 
 /**
