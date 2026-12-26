@@ -537,6 +537,7 @@ function pengajuanIzinSimpan(params) {
   if (!params.nisn || !params.tanggalMulai || !params.tanggalSelesai || !params.jenis) {
     return { success: false, error: 'Data pengajuan tidak lengkap' };
   }
+  setupSheetPengajuanIzin();
   const sheet = getSheet('PengajuanIzin');
   const id = 'IZN' + new Date().getTime();
   sheet.appendRow([
@@ -551,6 +552,7 @@ function pengajuanIzinSimpan(params) {
  * Daftar pengajuan izin/sakit milik satu siswa (read-only, Portal Siswa).
  */
 function pengajuanIzinListSiswa(nisn) {
+  if (!getSheet('PengajuanIzin')) return { success: true, data: [] };
   const data = sheetToObjects('PengajuanIzin').filter(p => p.NISN === nisn);
   data.sort((a, b) => new Date(b.TanggalPengajuan) - new Date(a.TanggalPengajuan));
   return { success: true, data };
