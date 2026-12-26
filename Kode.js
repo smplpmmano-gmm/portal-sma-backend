@@ -176,6 +176,7 @@ function routeAction(action, params) {
     case 'perangkatAjar_hapus': return perangkatAjarHapus(params.id);
     case 'catatanWaliKelas_list': return catatanWaliKelasList(params);
     case 'catatanWaliKelas_simpan': return catatanWaliKelasSimpan(params);
+    case 'capaianTP_list': return capaianTPList(params);
     case 'cuti_ajukan': return cutiAjukan(params);
     case 'cuti_list': return cutiList(params.nip);
     case 'presensiDiri_input': return presensiDiriInput(params);
@@ -2651,6 +2652,46 @@ function catatanWaliKelasSimpan(params) {
     sheet.getRange(rowIndex + 1, idx.NIPGuru + 1).setValue(params.nip);
   }
   return { success: true, message: 'Catatan tersimpan' };
+}
+
+// --- CAPAIAN TP OTOMATIS (bandingkan Nilai TP dengan KKTP di Perangkat Ajar) ---
+function capaianTPList(params) {
+  if (!params.kelas || !params.mapel || !params.semester || !params.tahunAjaran) {
+    return { success: false, error: 'Mapel/kelas/semester/tahun ajaran wajib diisi' };
+  }
+  const paRows = sheetToObjects('PerangkatAjar').filter(p =>
+    p.Mapel === params.mapel && p.Kelas === params.kelas &&
+    String(p.Semester) === String(params.semester) && p.TahunAjaran === params.tahunAjaran &&
+    String(p.TP || '').trim() !== ''
+  );
+  if (!paRows.length) {
+    return { success: true, jumlahTP: 0, data: [] };
+  }
+
+  const siswa = sheetToObjects('Siswa').filter(s => s.Kelas === params.kelas);
+  const nilaiSemua = sheetToObjects('Nilai').filter(n =>
+    n.Mapel === params.mapel && String(n.Semester) === String(params.semester) && n.TahunAjaran === params.tahunAjaran
+  );
+  const petaNilai = {};
+  nilaiSemua.forEach(n => { petaNilai[n.NISN] = n; });
+
+  const data = siswa.map(s => {
+    const n = petaNilai[s.NISN] || {};
+    const tpList = paRows.map((p, i) => {
+      const kolom = 'TP' + (i + 1);
+      const nilaiTP = n[kolom];
+      const kktpNum = parseFloat(p.KKTP);
+      const nilaiNum = parseFloat(nilaiTP);
+      let status = '-';
+      if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
+        status = nilaiNum >= kktpNum ? 'Tercapai' : 'Belum Tercapai';
+      }
+      return { tp: p.TP, kktp: p.KKTP, nilai: (nilaiTP === undefined || nilaiTP === '') ? '-' : nilaiTP, status: status };
+    });
+    return { nisn: s.NISN, nama: s.Nama, tpList: tpList };
+  }).sort((a, b) => a.nama.localeCompare(b.nama));
+
+  return { success: true, jumlahTP: paRows.length, data: data };
 }
 
 function setupSheetGeneric_(nama, header) {
