@@ -140,6 +140,7 @@ function routeAction(action, params) {
     case 'kelolaAkun_save': return kelolaAkunSave(params);
     case 'siswa_list': return siswaList(params.kelas);
     case 'siswa_save': return siswaSave(params);
+    case 'siswa_biodata_save': return siswaBiodataSave(params);
     case 'jadwal_list': return jadwalList();
     case 'guru_list': return guruList();
     case 'lampiran_v_guru_wali': return lampiranVGuruWaliSiswa();
@@ -362,7 +363,8 @@ function setupSemuaSheet() {
   const skema = {
     'Akun': ['Username', 'PasswordHash', 'Role', 'NamaLengkap', 'RefID', 'StatusAktif'],
     'OrtuSiswa': ['UsernameOrtu', 'NISNAnak'],
-    'Siswa': ['NISN', 'Nama', 'Kelas', 'JenisKelamin', 'TahunMasuk'],
+    'Siswa': ['NISN', 'Nama', 'Kelas', 'JenisKelamin', 'TahunMasuk', 'TempatLahir', 'TanggalLahir', 'NamaOrangTuaWali',
+      'NIS', 'Agama', 'AsalSekolah', 'Alamat', 'NamaAyah', 'PekerjaanAyah', 'NamaIbu', 'PekerjaanIbu', 'NamaWali', 'PekerjaanWali'],
     'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas', 'KelasWali', 'HariPiket'],
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
@@ -842,6 +844,26 @@ function siswaSave(params) {
   };
   const hasil = upsertByColumn('Siswa', 'NISN', params.nisn, dataObj);
   return { success: true, message: hasil.updated ? 'Data siswa diperbarui' : 'Siswa baru ditambahkan' };
+}
+
+/** Biodata lengkap siswa untuk keperluan rapor (dipakai di popup Data Siswa Admin). */
+function siswaBiodataSave(params) {
+  if (!params.nisn) {
+    return { success: false, error: 'NISN wajib diisi' };
+  }
+  const dataObj = {
+    TempatLahir: params.tempatLahir || '', TanggalLahir: params.tanggalLahir || '',
+    NIS: params.nis || '', Agama: params.agama || '', AsalSekolah: params.asalSekolah || '',
+    Alamat: params.alamat || '',
+    NamaAyah: params.namaAyah || '', PekerjaanAyah: params.pekerjaanAyah || '',
+    NamaIbu: params.namaIbu || '', PekerjaanIbu: params.pekerjaanIbu || '',
+    NamaWali: params.namaWali || '', PekerjaanWali: params.pekerjaanWali || ''
+  };
+  const hasil = upsertByColumn('Siswa', 'NISN', params.nisn, dataObj);
+  if (!hasil.updated) {
+    return { success: false, error: 'Siswa dengan NISN ini tidak ditemukan. Tambahkan dulu lewat form Data Siswa biasa.' };
+  }
+  return { success: true, message: 'Biodata siswa tersimpan' };
 }
 
 // --- JADWAL PELAJARAN (kelola oleh Admin) ---
