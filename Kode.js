@@ -311,7 +311,7 @@ function routeAction(action, params) {
     case 'akun_ubahPassword': return akunUbahPassword(params);
     case 'poin_siswaByNISN': return poinSiswaByNISN(params.nisn);
     case 'pengajuanIzin_simpan': return pengajuanIzinSimpan(params);
-    case 'apel_kelasWali': return apelKelasWali(params.nip);
+    case 'apel_daftarKelas': return apelDaftarKelas();
     case 'apel_ceklisHariIni': return apelCeklisHariIni({ parameter: params });
     case 'apel_simpanPagi': return apelSimpanPagi(params);
     case 'apel_simpanIstirahat': return apelSimpanIstirahat(params);
@@ -596,13 +596,15 @@ function setupSheetAbsensiApel() {
 }
 
 /**
- * Cari kelas yang diwalikan oleh satu guru (dari kolom KelasWali di sheet Guru), berdasarkan NIP.
- * Mengembalikan string kelas, atau '' jika guru tsb bukan wali kelas / NIP tidak ditemukan.
+ * Daftar semua kelas yang punya siswa, untuk dipilih Guru Piket saat mengisi Absensi Apel.
+ * Menu ini terbuka untuk semua Guru (tidak dibatasi Wali Kelas), karena yang mengisi
+ * adalah Guru Piket hari itu dan perlu mengecek semua kelas, sama seperti pola di Portal SMP.
  */
-function apelKelasWali(nip) {
-  const guru = sheetToObjects('Guru').find(function(g) { return g.NIP === nip; });
-  const kelas = guru ? (guru.KelasWali || '') : '';
-  return { success: true, kelasWali: kelas };
+function apelDaftarKelas() {
+  const set = {};
+  sheetToObjects('Siswa').forEach(function(s) { if (s.Kelas) set[s.Kelas] = true; });
+  const daftar = Object.keys(set).sort();
+  return { success: true, data: daftar };
 }
 
 /**
