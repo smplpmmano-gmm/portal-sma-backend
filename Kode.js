@@ -373,7 +373,7 @@ function setupSemuaSheet() {
     'KalenderEfektif': ['TahunAjaran', 'Semester', 'Bulan', 'MingguEfektif', 'HariEfektif'],
     'Prota': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan'],
     'Prosem': ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan'],
-    'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan'],
+    'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan', 'KKTPAngka'],
     'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
@@ -2615,9 +2615,9 @@ function perangkatAjarList(params) {
 }
 
 function perangkatAjarSimpan(params) {
-  const sheet = getSheet('PerangkatAjar') || setupSheetGeneric_('PerangkatAjar', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan']);
+  const sheet = getSheet('PerangkatAjar') || setupSheetGeneric_('PerangkatAjar', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan', 'KKTPAngka']);
   const id = 'PA' + new Date().getTime();
-  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, params.semester, params.elemen || '', params.cp || '', params.atp || '', params.kktp || '', params.tp || '', params.pertemuan || '']);
+  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, params.semester, params.elemen || '', params.cp || '', params.atp || '', params.kktp || '', params.tp || '', params.pertemuan || '', params.kktpAngka || '']);
   return { success: true, message: 'Data tersimpan', id: id };
 }
 
@@ -2703,13 +2703,13 @@ function capaianTPList(params) {
     const tpList = paRows.map((p, i) => {
       const kolom = 'TP' + (i + 1);
       const nilaiTP = n[kolom];
-      const kktpNum = parseFloat(p.KKTP);
+      const kktpNum = parseFloat(p.KKTPAngka);
       const nilaiNum = parseFloat(nilaiTP);
       let status = '-';
       if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
         status = nilaiNum >= kktpNum ? 'Tercapai' : 'Belum Tercapai';
       }
-      return { tp: p.TP, kktp: p.KKTP, nilai: (nilaiTP === undefined || nilaiTP === '') ? '-' : nilaiTP, status: status };
+      return { tp: p.TP, kktp: p.KKTPAngka, nilai: (nilaiTP === undefined || nilaiTP === '') ? '-' : nilaiTP, status: status };
     });
     return { nisn: s.NISN, nama: s.Nama, tpList: tpList };
   }).sort((a, b) => a.nama.localeCompare(b.nama));
@@ -2743,7 +2743,7 @@ function raporSiswa(params) {
     paRows.forEach((p, i) => {
       const kolom = 'TP' + (i + 1);
       const nilaiNum = parseFloat(n[kolom]);
-      const kktpNum = parseFloat(p.KKTP);
+      const kktpNum = parseFloat(p.KKTPAngka);
       if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
         if (nilaiNum >= kktpNum) tercapai.push(p.TP); else belumTercapai.push(p.TP);
       }
