@@ -165,6 +165,15 @@ function routeAction(action, params) {
     case 'rpp_generate_dokumen': return generateDocRPP(params);
     case 'rpp_list': return rppList(params.nip);
     case 'cp_ambil': return cpAmbil(params.mapel, params.fase);
+    case 'kalenderEfektif_list': return kalenderEfektifList(params.tahunAjaran);
+    case 'prota_list': return protaList(params);
+    case 'prota_simpan': return protaSimpan(params);
+    case 'prota_hapus': return protaHapus(params.id);
+    case 'prosem_list': return prosemList(params.protaId);
+    case 'prosem_simpan': return prosemSimpan(params);
+    case 'perangkatAjar_list': return perangkatAjarList(params);
+    case 'perangkatAjar_simpan': return perangkatAjarSimpan(params);
+    case 'perangkatAjar_hapus': return perangkatAjarHapus(params.id);
     case 'cuti_ajukan': return cutiAjukan(params);
     case 'cuti_list': return cutiList(params.nip);
     case 'presensiDiri_input': return presensiDiriInput(params);
@@ -355,6 +364,10 @@ function setupSemuaSheet() {
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
+    'KalenderEfektif': ['TahunAjaran', 'Semester', 'Bulan', 'MingguEfektif', 'HariEfektif'],
+    'Prota': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan'],
+    'Prosem': ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan'],
+    'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -2511,6 +2524,94 @@ function cpAmbil(mapel, fase) {
   const teks = entri[fase];
   if (!teks) return { success: false, error: 'Fase ' + fase + ' tidak tersedia untuk mapel ini' };
   return { success: true, data: teks };
+}
+
+// ===== PERANGKAT AJAR: Kalender Efektif, Prota, Prosem, CP/ATP/KKTP/TP =====
+function kalenderEfektifList(tahunAjaran) {
+  let data = sheetToObjects('KalenderEfektif');
+  if (tahunAjaran) data = data.filter(function(r) { return r.TahunAjaran === tahunAjaran; });
+  return { success: true, data: data };
+}
+
+function protaList(params) {
+  let data = sheetToObjects('Prota');
+  data = data.filter(function(r) {
+    return r.NIPGuru === params.nip && r.Mapel === params.mapel && r.Kelas === params.kelas && r.TahunAjaran === params.tahunAjaran;
+  });
+  data.sort(function(a, b) { return Number(a.NoUrut) - Number(b.NoUrut); });
+  return { success: true, data: data };
+}
+
+function protaSimpan(params) {
+  const sheet = getSheet('Prota') || setupSheetGeneric_('Prota', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan']);
+  const id = 'PRT' + new Date().getTime();
+  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, params.noUrut || 1, params.materiPokok, params.alokasiJP || 0, params.keterangan || '']);
+  return { success: true, message: 'Prota tersimpan', id: id };
+}
+
+function protaHapus(id) {
+  const sheet = getSheet('Prota');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] == id) { sheet.deleteRow(i + 1); return { success: true, message: 'Prota dihapus' }; }
+  }
+  return { success: false, error: 'Data tidak ditemukan' };
+}
+
+function prosemList(protaId) {
+  const data = sheetToObjects('Prosem').filter(function(r) { return r.ProtaID === protaId; });
+  return { success: true, data: data };
+}
+
+function prosemSimpan(params) {
+  // Upsert per (ProtaID, Bulan): kalau sudah ada baris untuk bulan itu, timpa JPRencana-nya; kalau belum, tambah baris baru.
+  const sheet = getSheet('Prosem') || setupSheetGeneric_('Prosem', ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan']);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][1] === params.protaId && data[i][3] === params.bulan) {
+      sheet.getRange(i + 1, 5).setValue(params.jpRencana || 0);
+      return { success: true, message: 'Prosem diperbarui' };
+    }
+  }
+  const id = 'PSM' + new Date().getTime();
+  sheet.appendRow([id, params.protaId, params.semester, params.bulan, params.jpRencana || 0, params.keterangan || '']);
+  return { success: true, message: 'Prosem tersimpan', id: id };
+}
+
+function perangkatAjarList(params) {
+  let data = sheetToObjects('PerangkatAjar');
+  data = data.filter(function(r) {
+    return r.NIPGuru === params.nip && r.Mapel === params.mapel && r.Kelas === params.kelas &&
+      r.TahunAjaran === params.tahunAjaran && (!params.semester || r.Semester === params.semester);
+  });
+  return { success: true, data: data };
+}
+
+function perangkatAjarSimpan(params) {
+  const sheet = getSheet('PerangkatAjar') || setupSheetGeneric_('PerangkatAjar', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan']);
+  const id = 'PA' + new Date().getTime();
+  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, params.semester, params.elemen || '', params.cp || '', params.atp || '', params.kktp || '', params.tp || '', params.pertemuan || '']);
+  return { success: true, message: 'Data tersimpan', id: id };
+}
+
+function perangkatAjarHapus(id) {
+  const sheet = getSheet('PerangkatAjar');
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] == id) { sheet.deleteRow(i + 1); return { success: true, message: 'Data dihapus' }; }
+  }
+  return { success: false, error: 'Data tidak ditemukan' };
+}
+
+function setupSheetGeneric_(nama, header) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(nama);
+  if (!sheet) {
+    sheet = ss.insertSheet(nama);
+    sheet.appendRow(header);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
 }
 /**
  * Bangun HTML RPP (mirip tampilan preview di guru.html) untuk dikonversi jadi Google Docs.
