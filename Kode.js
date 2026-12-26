@@ -311,6 +311,10 @@ function routeAction(action, params) {
     case 'akun_ubahPassword': return akunUbahPassword(params);
     case 'poin_siswaByNISN': return poinSiswaByNISN(params.nisn);
     case 'pengajuanIzin_simpan': return pengajuanIzinSimpan(params);
+    case 'apel_kelasWali': return apelKelasWali(params.nip);
+    case 'apel_ceklisHariIni': return apelCeklisHariIni({ parameter: params });
+    case 'apel_simpanPagi': return apelSimpanPagi(params);
+    case 'apel_simpanIstirahat': return apelSimpanIstirahat(params);
     case 'pengajuanIzin_listSiswa': return pengajuanIzinListSiswa(params.nisn);
 
     // --- ORANG TUA (read-only, difilter via OrtuSiswa) ---
@@ -344,7 +348,7 @@ function setupSemuaSheet() {
     'Akun': ['Username', 'PasswordHash', 'Role', 'NamaLengkap', 'RefID', 'StatusAktif'],
     'OrtuSiswa': ['UsernameOrtu', 'NISNAnak'],
     'Siswa': ['NISN', 'Nama', 'Kelas', 'JenisKelamin', 'TahunMasuk'],
-    'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas'],
+    'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas', 'KelasWali'],
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
@@ -573,6 +577,162 @@ function setupSheetPengajuanIzin() {
     sheet.setFrozenRows(1);
   }
   Logger.log('Setup sheet PengajuanIzin selesai.');
+}
+
+// ===================== ABSENSI APEL (ceklis kehadiran harian, khusus Wali Kelas) =====================
+// Pola: 2 tahap ceklis per hari — Apel Pagi (datang) dan ceklis setelah istirahat (final).
+// Siswa yang dicentang pagi tapi tidak dicentang lagi setelah istirahat otomatis dianggap Bolos.
+// Siswa dengan PengajuanIzin yang mencakup tanggal tsb otomatis berstatus Izin/Sakit (tidak perlu dicentang).
+
+function setupSheetAbsensiApel() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName('AbsensiApel');
+  if (!sheet) {
+    sheet = ss.insertSheet('AbsensiApel');
+    sheet.appendRow(['ID', 'NISN', 'NamaSiswa', 'Kelas', 'Tanggal', 'StatusPagi', 'StatusIstirahat', 'StatusAkhir', 'Keterangan', 'DiinputOleh', 'TanggalInput']);
+    sheet.setFrozenRows(1);
+  }
+  Logger.log('Setup sheet AbsensiApel selesai.');
+}
+
+/**
+ * Cari kelas yang diwalikan oleh satu guru (dari kolom KelasWali di sheet Guru), berdasarkan NIP.
+ * Mengembalikan string kelas, atau '' jika guru tsb bukan wali kelas / NIP tidak ditemukan.
+ */
+function apelKelasWali(nip) {
+  const guru = sheetToObjects('Guru').find(function(g) { return g.NIP === nip; });
+  const kelas = guru ? (guru.KelasWali || '') : '';
+  return { success: true, kelasWali: kelas };
+}
+
+/**
+ * Peta NISN -> info izin/sakit aktif pada tanggal tertentu, diambil dari PengajuanIzin
+ * (tidak digate oleh Status "Menunggu"/"Disetujui" karena saat ini belum ada alur approval terpisah —
+ * pengajuan yang sudah masuk langsung dianggap berlaku untuk tanggal yang diajukan).
+ */
+function apelPetaIzinAktif(kelas, tanggal) {
+  const peta = {};
+  if (!getSheet('PengajuanIzin')) return peta;
+  const tgl = new Date(tanggal);
+  sheetToObjects('PengajuanIzin').forEach(function(p) {
+    if (p.Kelas !== kelas) return;
+    const mulai = new Date(p.TanggalMulai);
+    const selesai = new Date(p.TanggalSelesai);
+    if (tgl >= mulai && tgl <= selesai) {
+      peta[p.NISN] = { jenis: p.Jenis, keterangan: p.Keterangan || '' };
+    }
+  });
+  return peta;
+}
+
+/**
+ * Status ceklis hari ini untuk satu kelas — dipakai untuk menampilkan daftar siswa
+ * sebelum maupun sesudah ceklis dilakukan (merge data AbsensiApel + PengajuanIzin).
+ */
+function apelCeklisHariIni(e) {
+  const kelas = e.parameter.kelas;
+  const tanggal = e.parameter.tanggal;
+  if (!kelas || !tanggal) return { success: false, error: 'Kelas/tanggal tidak lengkap' };
+
+  const siswaKelas = sheetToObjects('Siswa').filter(function(s) { return s.Kelas === kelas; })
+    .sort(function(a, b) { return (a.Nama || '').localeCompare(b.Nama || ''); });
+
+  const petaIzin = apelPetaIzinAktif(kelas, tanggal);
+  const baris = getSheet('AbsensiApel') ? sheetToObjects('AbsensiApel').filter(function(r) {
+    return r.Kelas === kelas && String(r.Tanggal).slice(0, 10) === String(tanggal).slice(0, 10);
+  }) : [];
+  const petaBaris = {};
+  baris.forEach(function(r) { petaBaris[r.NISN] = r; });
+
+  const data = siswaKelas.map(function(s) {
+    const izin = petaIzin[s.NISN];
+    const row = petaBaris[s.NISN];
+    if (izin) {
+      return { nisn: s.NISN, nama: s.Nama, statusPagi: izin.jenis, statusIstirahat: izin.jenis, statusAkhir: izin.jenis, keterangan: izin.keterangan, sumber: 'PengajuanIzin' };
+    }
+    if (row) {
+      return { nisn: s.NISN, nama: s.Nama, statusPagi: row.StatusPagi || '-', statusIstirahat: row.StatusIstirahat || '-', statusAkhir: row.StatusAkhir || '-', keterangan: row.Keterangan || '', sumber: 'AbsensiApel' };
+    }
+    return { nisn: s.NISN, nama: s.Nama, statusPagi: '-', statusIstirahat: '-', statusAkhir: '-', keterangan: '', sumber: '' };
+  });
+
+  return { success: true, data: data };
+}
+
+/**
+ * Simpan ceklis Apel Pagi. params.hadirNISN = JSON array string NISN yang hadir pagi ini.
+ * Siswa di kelas yang tidak masuk daftar hadir dan tidak punya izin aktif -> langsung Alpa (final).
+ * Siswa yang hadir -> StatusAkhir masih '-' (menunggu ceklis setelah istirahat).
+ */
+function apelSimpanPagi(params) {
+  const kelas = params.kelas;
+  const tanggal = params.tanggal;
+  if (!kelas || !tanggal) return { success: false, error: 'Kelas/tanggal tidak lengkap' };
+  let hadirNISN = [];
+  try { hadirNISN = JSON.parse(params.hadirNISN || '[]'); } catch (e) { hadirNISN = []; }
+
+  setupSheetAbsensiApel();
+  const sheet = getSheet('AbsensiApel');
+  const data = sheet.getDataRange().getValues();
+  const petaIzin = apelPetaIzinAktif(kelas, tanggal);
+  const siswaKelas = sheetToObjects('Siswa').filter(function(s) { return s.Kelas === kelas; });
+
+  siswaKelas.forEach(function(s) {
+    if (petaIzin[s.NISN]) return; // tidak perlu baris AbsensiApel, status diambil langsung dari PengajuanIzin
+
+    let statusPagi, statusAkhir;
+    if (hadirNISN.indexOf(s.NISN) !== -1) {
+      statusPagi = 'Hadir';
+      statusAkhir = '-';
+    } else {
+      statusPagi = 'Alpa';
+      statusAkhir = 'Alpa';
+    }
+
+    let ditemukan = false;
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][1]) === String(s.NISN) && String(data[i][4]).slice(0, 10) === String(tanggal).slice(0, 10)) {
+        sheet.getRange(i + 1, 6, 1, 3).setValues([[statusPagi, '-', statusAkhir]]); // F:StatusPagi G:StatusIstirahat H:StatusAkhir
+        ditemukan = true;
+        break;
+      }
+    }
+    if (!ditemukan) {
+      const id = 'APL' + new Date().getTime() + Math.floor(Math.random() * 1000);
+      sheet.appendRow([id, s.NISN, s.Nama, kelas, tanggal, statusPagi, '-', statusAkhir, '', params.diinputOleh || '', new Date()]);
+    }
+  });
+
+  return { success: true, message: 'Ceklis Apel Pagi tersimpan' };
+}
+
+/**
+ * Simpan ceklis setelah istirahat (final). params.hadirNISN = NISN yang masih hadir.
+ * Siswa yang Alpa sejak pagi dilewati (sudah final). Siswa hadir pagi tapi tidak ada di daftar ini -> Bolos.
+ */
+function apelSimpanIstirahat(params) {
+  const kelas = params.kelas;
+  const tanggal = params.tanggal;
+  if (!kelas || !tanggal) return { success: false, error: 'Kelas/tanggal tidak lengkap' };
+  let hadirNISN = [];
+  try { hadirNISN = JSON.parse(params.hadirNISN || '[]'); } catch (e) { hadirNISN = []; }
+
+  setupSheetAbsensiApel();
+  const sheet = getSheet('AbsensiApel');
+  const data = sheet.getDataRange().getValues();
+
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][3] !== kelas || String(data[i][4]).slice(0, 10) !== String(tanggal).slice(0, 10)) continue;
+    const nisn = data[i][1];
+    const statusPagi = data[i][5];
+    if (statusPagi !== 'Hadir') continue; // sudah Alpa sejak pagi, tidak diubah
+
+    const statusIstirahat = hadirNISN.indexOf(nisn) !== -1 ? 'Hadir' : 'Bolos';
+    const statusAkhir = statusIstirahat === 'Hadir' ? 'Hadir' : 'Bolos';
+    sheet.getRange(i + 1, 7, 1, 2).setValues([[statusIstirahat, statusAkhir]]); // G:StatusIstirahat H:StatusAkhir
+  }
+
+  return { success: true, message: 'Ceklis setelah istirahat tersimpan' };
 }
 
 function login(username, password) {
