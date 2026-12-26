@@ -350,11 +350,10 @@ function setupSemuaSheet() {
     'Akun': ['Username', 'PasswordHash', 'Role', 'NamaLengkap', 'RefID', 'StatusAktif'],
     'OrtuSiswa': ['UsernameOrtu', 'NISNAnak'],
     'Siswa': ['NISN', 'Nama', 'Kelas', 'JenisKelamin', 'TahunMasuk'],
-    'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas', 'KelasWali'],
+    'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas', 'KelasWali', 'HariPiket'],
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
-    'JadwalPiket': ['Hari', 'Guru1', 'Guru2'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -599,16 +598,21 @@ function setupSheetAbsensiApel() {
 }
 
 /**
- * Jadwal Piket (Hari -> 2 nama guru), hanya info tampilan, tidak mengunci akses menu manapun.
+ * Jadwal Piket, disimpan di kolom HariPiket pada sheet Guru (bukan sheet terpisah).
+ * Hanya info tampilan, tidak mengunci akses menu manapun.
  */
 const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 function piketHariIni() {
   const hari = HARI_INDO[new Date().getDay()];
-  const baris = sheetToObjects('JadwalPiket').find(function(r) { return r.Hari === hari; });
-  return { success: true, hari: hari, guru1: baris ? (baris.Guru1 || '') : '', guru2: baris ? (baris.Guru2 || '') : '' };
+  const guru = sheetToObjects('Guru').filter(function(g) { return (g.HariPiket || '') === hari; }).map(function(g) { return g.Nama; });
+  return { success: true, hari: hari, guru: guru };
 }
 function piketSemua() {
-  return { success: true, data: sheetToObjects('JadwalPiket') };
+  const semua = sheetToObjects('Guru').filter(function(g) { return g.HariPiket; });
+  const peta = {};
+  HARI_INDO.forEach(function(h) { peta[h] = []; });
+  semua.forEach(function(g) { if (peta[g.HariPiket]) peta[g.HariPiket].push(g.Nama); });
+  return { success: true, data: peta };
 }
 
 /**
