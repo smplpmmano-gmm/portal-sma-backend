@@ -141,6 +141,7 @@ function routeAction(action, params) {
     case 'siswa_list': return siswaList(params.kelas);
     case 'siswa_save': return siswaSave(params);
     case 'jadwal_list': return jadwalList();
+    case 'guru_list': return guruList();
     case 'jadwal_save': return jadwalSave(params);
     case 'pengaturan_list': return pengaturanList();
     case 'pengaturan_save': return pengaturanSave(params);
@@ -556,6 +557,12 @@ function siswaSave(params) {
 // --- JADWAL PELAJARAN (kelola oleh Admin) ---
 function jadwalList() {
   return { success: true, data: sheetToObjects('Jadwal') };
+}
+function guruList() {
+  const data = sheetToObjects('Guru').map(function(g) {
+    return { NIP: g.NIP, Nama: g.Nama, MataPelajaran: g.MataPelajaran };
+  });
+  return { success: true, data: data };
 }
 function jadwalSave(params) {
   if (!params.kelas || !params.hari || !params.jamKe || !params.mapel || !params.nipGuru) {
