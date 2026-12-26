@@ -3561,6 +3561,28 @@ function suratNomorOtomatis(e) {
   return { success: true, nomor: nomor };
 }
 
+// Dipanggil oleh tiap suratGenerateXXX setelah dokumen dibuat di Drive.
+// Mencatat otomatis ke SuratOtomatisLog (riwayat teknis) SEKALIGUS ke
+// ArsipSurat (sheet yang sama dipakai menu "Arsip Surat" Tendik) supaya
+// setiap surat yang dibuat lewat Surat Otomatis langsung terlihat di sana
+// tanpa perlu diketik manual.
+function suratCatatOtomatis(params) {
+  var ss = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg');
+
+  var logSheet = ss.getSheetByName('SuratOtomatisLog');
+  var idLog = 'SO' + new Date().getTime();
+  logSheet.appendRow([idLog, params.nomorSurat, params.jenisLog, params.tanggalSurat, params.judul || '', params.dibuatOleh || '', params.linkDoc, new Date()]);
+
+  var arsipSheet = ss.getSheetByName('ArsipSurat');
+  if (arsipSheet) {
+    var idArsip = 'AR' + new Date().getTime();
+    var tglUntukTahun = params.tanggalSurat ? new Date(params.tanggalSurat) : new Date();
+    var tahunArsip = isNaN(tglUntukTahun.getTime()) ? new Date().getFullYear() : tglUntukTahun.getFullYear();
+    var judulArsip = params.nomorSurat + (params.judul ? ' - ' + params.judul : '');
+    arsipSheet.appendRow([idArsip, params.jenisLog, judulArsip, tahunArsip, params.linkDoc, 'Dibuat otomatis via Surat Otomatis oleh ' + (params.dibuatOleh || '-')]);
+  }
+}
+
 // Kop HTML — SUMBER TUNGGAL, dipakai sama persis oleh preview & dokumen hasil generate
 function suratBuildKop(kelompok) {
   var logoKanan = kelompok === 'sk' ? SURAT_LOGO_TUTWURI : SURAT_LOGO_SEKOLAH;
@@ -3642,12 +3664,10 @@ function suratGenerateSKS(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'SKS', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'SKS', nomorSurat: p.nomorSurat, judul: p.namaSiswa, tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -3713,12 +3733,10 @@ function suratGenerateSPS(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'SPS', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'SPS', nomorSurat: p.nomorSurat, judul: p.namaSiswa, tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -3783,12 +3801,10 @@ function suratGenerateMutasiTerima(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'MUTASI_TERIMA', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'MUTASI_TERIMA', nomorSurat: p.nomorSurat, judul: p.namaSiswa, tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -3854,12 +3870,10 @@ function suratGenerateLainnya(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'LAINNYA', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'LAINNYA', nomorSurat: p.nomorSurat, judul: p.namaSiswa, tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -3967,12 +3981,10 @@ function suratGenerateSU(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'SU', p.tanggalSurat, p.namaSiswa || '(institusi/umum)', p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'SU', nomorSurat: p.nomorSurat, judul: p.namaSiswa || '(institusi/umum)', tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -4036,12 +4048,10 @@ function suratGeneratePanggilanOrtu(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'PANGGILAN_ORTU', p.tanggalSurat, p.namaSiswa, p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'PANGGILAN_ORTU', nomorSurat: p.nomorSurat, judul: p.namaSiswa, tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -4098,12 +4108,10 @@ function suratGenerateSE(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'SE', p.tanggalSurat, p.tujuan || '', p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'SE', nomorSurat: p.nomorSurat, judul: p.tujuan || '', tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -4191,12 +4199,10 @@ function suratGenerateSKST(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, jenisLog, p.tanggalSurat, p.tentang || '', p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: jenisLog, nomorSurat: p.nomorSurat, judul: p.tentang || '', tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
@@ -4367,12 +4373,10 @@ function suratGenerateSKPembagianTugas(e) {
 
   DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
-  var id = 'SO' + new Date().getTime();
   var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
-  sheet.appendRow([id, p.nomorSurat, 'SK_PEMBAGIAN_TUGAS', p.tanggalSurat, p.tentang || '', p.dibuatOleh || '', linkDoc, new Date()]);
+  suratCatatOtomatis({ jenisLog: 'SK_PEMBAGIAN_TUGAS', nomorSurat: p.nomorSurat, judul: p.tentang || '', tanggalSurat: p.tanggalSurat, linkDoc: linkDoc, dibuatOleh: p.dibuatOleh });
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
