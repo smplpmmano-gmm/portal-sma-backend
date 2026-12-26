@@ -142,6 +142,7 @@ function routeAction(action, params) {
     case 'siswa_save': return siswaSave(params);
     case 'jadwal_list': return jadwalList();
     case 'guru_list': return guruList();
+    case 'lampiran_v_guru_wali': return lampiranVGuruWaliSiswa();
     case 'jadwal_save': return jadwalSave(params);
     case 'pengaturan_list': return pengaturanList();
     case 'pengaturan_save': return pengaturanSave(params);
@@ -299,6 +300,8 @@ function routeAction(action, params) {
     case 'surat_generate_se': return suratGenerateSE({parameter: params});
     case 'surat_preview_sk_st': return suratPreviewSKST({parameter: params});
     case 'surat_generate_sk_st': return suratGenerateSKST({parameter: params});
+    case 'surat_preview_sk_pembagian_tugas': return suratPreviewSKPembagianTugas({parameter: params});
+    case 'surat_generate_sk_pembagian_tugas': return suratGenerateSKPembagianTugas({parameter: params});
 
 
     // --- SISWA (read-only sebagian besar) ---
@@ -649,6 +652,26 @@ function guruList() {
   const data = sheetToObjects('Guru').map(function(g) {
     return { NIP: g.NIP, Nama: g.Nama, MataPelajaran: g.MataPelajaran };
   });
+  return { success: true, data: data };
+}
+
+/** Lampiran V SK Pembagian Tugas: tiap Guru Wali/Pembimbing BK + daftar siswa binaannya (dari GuruWaliSiswa). */
+function lampiranVGuruWaliSiswa() {
+  const guru = sheetToObjects('Guru');
+  const siswa = sheetToObjects('Siswa');
+  const relasi = sheetToObjects('GuruWaliSiswa');
+  const perGuru = {};
+  relasi.forEach(function(r) {
+    const nip = String(r.NIPGuru);
+    if (!perGuru[nip]) perGuru[nip] = [];
+    const s = siswa.find(function(x) { return String(x.NISN) === String(r.NISN); });
+    perGuru[nip].push({ nisn: r.NISN, nama: s ? s.Nama : '(tidak ditemukan: ' + r.NISN + ')', kelas: s ? s.Kelas : '' });
+  });
+  const data = Object.keys(perGuru).map(function(nip) {
+    const g = guru.find(function(x) { return String(x.NIP) === nip; });
+    return { nip: nip, namaGuru: g ? g.Nama : nip, siswa: perGuru[nip] };
+  });
+  data.sort(function(a, b) { return a.namaGuru.localeCompare(b.namaGuru); });
   return { success: true, data: data };
 }
 function jadwalSave(params) {
@@ -3504,7 +3527,8 @@ var SURAT_KODE_KLASIFIKASI = {
   'SU': '000.1.5',                // Undangan dan notula rapat
   'SE': '400.14.4.3',             // Pengumuman/pemberitaan
   'SURAT_TUGAS': '800.1.11.1',    // Surat perintah/surat tugas
-  'SK_KEPANITIAAN': ''            // Kode mengikuti kegiatan — isi manual
+  'SK_KEPANITIAAN': '',           // Kode mengikuti kegiatan — isi manual
+  'SK_PEMBAGIAN_TUGAS': '800.1.11.1' // Pengangkatan/pemberian tugas tambahan guru
 };
 
 // Nomor urut berjalan 1 Januari s.d. 31 Desember, satu urutan gabungan
@@ -4173,6 +4197,182 @@ function suratGenerateSKST(e) {
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
   sheet.appendRow([id, p.nomorSurat, jenisLog, p.tanggalSurat, p.tentang || '', p.dibuatOleh || '', linkDoc, new Date()]);
+
+  return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
+}
+
+// ===================== SK PEMBAGIAN TUGAS MENGAJAR =====================
+function suratLampiranHeaderHtml(nomorLampiran, judul, p) {
+  var tglSurat = p.tanggalSurat ? suratFormatTanggalIndo(p.tanggalSurat) : '...';
+  return '' +
+    '<p style="text-align:right; margin:0 0 1mm;">LAMPIRAN ' + nomorLampiran + '</p>' +
+    '<p style="text-align:right; margin:0 0 1mm;">KEPUTUSAN KEPALA SMA NEGERI 30 HALMAHERA SELATAN</p>' +
+    '<p style="text-align:right; margin:0 0 5mm;">NOMOR: ' + (p.nomorSurat || '...') + ' TANGGAL ' + tglSurat + '</p>' +
+    '<p style="text-align:center; font-weight:bold; margin:0 0 5mm;">' + judul + '</p>';
+}
+
+function suratBuildHtmlSKPembagianTugas(p) {
+  var kop = suratBuildKop('sk');
+  var tglSurat = p.tanggalSurat ? suratFormatTanggalIndo(p.tanggalSurat) : '...';
+
+  var menimbangList = (p.menimbang || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var mengingatList = (p.mengingat || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var diktumList = (p.diktum || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var hurufAbjad = ['a','b','c','d','e','f','g','h'];
+  var diktumLabel = ['PERTAMA','KEDUA','KETIGA','KEEMPAT','KELIMA','KEENAM','KETUJUH'];
+
+  var lamp1 = []; try { lamp1 = JSON.parse(p.lampiran1 || '[]'); } catch (e) {}
+  var lamp2 = []; try { lamp2 = JSON.parse(p.lampiran2 || '[]'); } catch (e) {}
+  var lamp3 = []; try { lamp3 = JSON.parse(p.lampiran3 || '[]'); } catch (e) {}
+  var lamp4 = []; try { lamp4 = JSON.parse(p.lampiran4 || '[]'); } catch (e) {}
+  var lamp5 = []; try { lamp5 = JSON.parse(p.lampiran5 || '[]'); } catch (e) {}
+
+  var menimbangHtml = menimbangList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 3mm;">' + menimbangList.map(function(s, i) {
+        return '<tr><td style="border:none; width:18px; vertical-align:top;">' + (hurufAbjad[i] || (i + 1)) + '.</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+  var mengingatHtml = mengingatList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 3mm;">' + mengingatList.map(function(s, i) {
+        return '<tr><td style="border:none; width:18px; vertical-align:top;">' + (i + 1) + '.</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+  var diktumHtml = diktumList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 5mm;">' + diktumList.map(function(s, i) {
+        return '<tr><td style="border:none; width:70px; vertical-align:top;"><b>' + (diktumLabel[i] || ('DIKTUM ' + (i + 1))) + '</b> &nbsp;:</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+
+  var halamanUtama = '' + kop +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 1mm;">KEPUTUSAN KEPALA SEKOLAH</p>' +
+    '<p style="text-align:center; font-size:12pt; margin:0 0 1mm;">NOMOR: ' + (p.nomorSurat || '...') + '</p>' +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 5mm;">TENTANG<br>' + (p.tentang || '').toUpperCase() + '</p>' +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 5mm;">KEPALA SMA NEGERI 30 HALMAHERA SELATAN</p>' +
+    '<p style="margin:0 0 2mm;"><b>Menimbang</b></p>' + menimbangHtml +
+    '<p style="margin:0 0 2mm;"><b>Mengingat</b></p>' + mengingatHtml +
+    '<p style="text-align:center; font-weight:bold; margin:0 0 3mm;">MEMUTUSKAN:</p>' +
+    '<p style="margin:0 0 2mm;"><b>Menetapkan</b></p>' +
+    diktumHtml +
+    '<table style="width:170mm; border:none; border-collapse:collapse; margin-top:8mm;"><tr>' +
+      '<td style="width:105mm; border:none;">&nbsp;</td>' +
+      '<td style="width:65mm; border:none; vertical-align:top;">' +
+        'Ditetapkan di Mano<br>Pada tanggal ' + tglSurat + '<br>Kepala Sekolah<br><br><br><br>' +
+        '<span style="font-weight:bold; text-decoration:underline;">' + SURAT_KEPSEK_NAMA + '</span><br>' +
+        'NIP. ' + SURAT_KEPSEK_NIP.replace(/ /g, '') +
+      '</td>' +
+    '</tr></table>';
+
+  var pageBreak = '<div style="page-break-before:always;"></div>';
+
+  var tabelSederhana = function(rows, kolom) {
+    if (!rows.length) return '<p style="text-align:center; color:#666;">(belum ada data)</p>';
+    var header = '<tr>' + kolom.map(function(k) { return '<th style="padding:4px; border:1px solid #000;">' + k.label + '</th>'; }).join('') + '</tr>';
+    var body = rows.map(function(r, i) {
+      return '<tr>' + kolom.map(function(k) {
+        var val = k.key === 'no' ? (i + 1) : (r[k.key] || '');
+        return '<td style="padding:4px; border:1px solid #000; ' + (k.center ? 'text-align:center;' : '') + '">' + val + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return '<table style="width:100%; border-collapse:collapse; font-size:11pt;" border="1">' + header + body + '</table>';
+  };
+
+  var lampiran1Html = suratLampiranHeaderHtml('I', 'PEMBAGIAN TUGAS MENGAJAR GURU<br>TAHUN PELAJARAN ' + (p.tahunPelajaran || ''), p) +
+    tabelSederhana(lamp1, [
+      { key: 'no', label: 'No', center: true },
+      { key: 'nama', label: 'Nama Guru' },
+      { key: 'nip', label: 'NIP', center: true },
+      { key: 'mapel', label: 'Mata Pelajaran' },
+      { key: 'kelas', label: 'Kelas' },
+      { key: 'jjm', label: 'JJM/Minggu', center: true }
+    ]);
+
+  var lampiran2Html = suratLampiranHeaderHtml('II', 'WAKIL KEPALA SEKOLAH<br>TAHUN PELAJARAN ' + (p.tahunPelajaran || ''), p) +
+    tabelSederhana(lamp2, [
+      { key: 'no', label: 'No', center: true },
+      { key: 'nama', label: 'Nama Guru' },
+      { key: 'nip', label: 'NIP', center: true },
+      { key: 'jabatan', label: 'Bidang' }
+    ]);
+
+  var lampiran3Html = suratLampiranHeaderHtml('III', 'WALI KELAS<br>TAHUN PELAJARAN ' + (p.tahunPelajaran || ''), p) +
+    tabelSederhana(lamp3, [
+      { key: 'no', label: 'No', center: true },
+      { key: 'nama', label: 'Nama Guru' },
+      { key: 'nip', label: 'NIP', center: true },
+      { key: 'kelas', label: 'Kelas yang Diampu' }
+    ]);
+
+  var lampiran4Html = suratLampiranHeaderHtml('IV', 'GURU PIKET<br>TAHUN PELAJARAN ' + (p.tahunPelajaran || ''), p) +
+    tabelSederhana(lamp4, [
+      { key: 'no', label: 'No', center: true },
+      { key: 'nama', label: 'Nama Guru' },
+      { key: 'nip', label: 'NIP', center: true },
+      { key: 'hari', label: 'Hari Piket' }
+    ]);
+
+  var lampiran5Rows = [];
+  lamp5.forEach(function(g) {
+    (g.siswa || []).forEach(function(s, i) {
+      lampiran5Rows.push({
+        namaGuru: i === 0 ? g.namaGuru : '',
+        namaSiswa: s.nama,
+        kelasSiswa: s.kelas
+      });
+    });
+  });
+  var lampiran5Html = suratLampiranHeaderHtml('V', 'GURU WALI/GURU PEMBIMBING BK DAN SISWA BINAAN<br>TAHUN PELAJARAN ' + (p.tahunPelajaran || ''), p) +
+    tabelSederhana(lampiran5Rows, [
+      { key: 'no', label: 'No', center: true },
+      { key: 'namaGuru', label: 'Guru Wali/Pembimbing BK' },
+      { key: 'namaSiswa', label: 'Nama Siswa Binaan' },
+      { key: 'kelasSiswa', label: 'Kelas', center: true }
+    ]);
+
+  var ttdLampiran = '<table style="width:170mm; border:none; border-collapse:collapse; margin-top:10mm;"><tr>' +
+      '<td style="width:105mm; border:none;">&nbsp;</td>' +
+      '<td style="width:65mm; border:none; vertical-align:top;">' +
+        'Mano, ' + tglSurat + '<br>Kepala Sekolah<br><br><br><br>' +
+        '<span style="font-weight:bold; text-decoration:underline;">' + SURAT_KEPSEK_NAMA + '</span><br>' +
+        'NIP. ' + SURAT_KEPSEK_NIP.replace(/ /g, '') +
+      '</td>' +
+    '</tr></table>';
+
+  var body = halamanUtama +
+    pageBreak + lampiran1Html + ttdLampiran +
+    pageBreak + lampiran2Html + ttdLampiran +
+    pageBreak + lampiran3Html + ttdLampiran +
+    pageBreak + lampiran4Html + ttdLampiran +
+    pageBreak + lampiran5Html + ttdLampiran;
+
+  return suratWrapDokumen(body, 'Rockwell');
+}
+
+function suratPreviewSKPembagianTugas(e) {
+  return { success: true, html: suratBuildHtmlSKPembagianTugas(e.parameter) };
+}
+
+function suratGenerateSKPembagianTugas(e) {
+  var p = e.parameter;
+  var html = suratBuildHtmlSKPembagianTugas(p);
+  var blob = Utilities.newBlob(html, 'text/html', 'surat.html');
+  var namaFile = 'SK Pembagian Tugas Mengajar - ' + (p.tahunPelajaran || '') + ' - ' + p.nomorSurat;
+  var file = Drive.Files.create({
+    name: namaFile,
+    mimeType: 'application/vnd.google-apps.document'
+  }, blob);
+
+  var doc = DocumentApp.openById(file.id);
+  doc.getBody().setMarginTop(56.7).setMarginBottom(56.7).setMarginLeft(56.7).setMarginRight(56.7);
+  doc.saveAndClose();
+
+  DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
+  var id = 'SO' + new Date().getTime();
+  var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
+  var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
+  var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
+  sheet.appendRow([id, p.nomorSurat, 'SK_PEMBAGIAN_TUGAS', p.tanggalSurat, p.tentang || '', p.dibuatOleh || '', linkDoc, new Date()]);
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
