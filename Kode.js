@@ -873,7 +873,7 @@ function jadwalList() {
 }
 function guruList() {
   const data = sheetToObjects('Guru').map(function(g) {
-    return { NIP: g.NIP, Nama: g.Nama, MataPelajaran: g.MataPelajaran };
+    return { NIP: g.NIP, Nama: g.Nama, MataPelajaran: g.MataPelajaran, KelasWali: g.KelasWali || '' };
   });
   return { success: true, data: data };
 }
