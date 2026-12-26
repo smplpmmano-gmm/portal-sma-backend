@@ -1328,6 +1328,30 @@ function nilaiInputBulk(params) {
   return { success: true, message: 'Nilai ' + params.komponen + ' untuk ' + daftar.length + ' siswa tersimpan' };
 }
 
+/** Rentang tanggal satu semester dari TahunAjaran (cth. "2026/2027"): Ganjil = Jul-Des tahun pertama, Genap = Jan-Jun tahun kedua. */
+function rentangSemester_(semester, tahunAjaran) {
+  const thn = String(tahunAjaran || '').split('/').map(function(x){ return parseInt(x, 10); });
+  const y1 = thn[0], y2 = thn[1] || (y1 + 1);
+  if (String(semester) === '1') {
+    return { mulai: new Date(y1, 6, 1), selesai: new Date(y1, 11, 31, 23, 59, 59) };
+  }
+  return { mulai: new Date(y2, 0, 1), selesai: new Date(y2, 5, 30, 23, 59, 59) };
+}
+
+/** Nilai kehadiran (0-100) = persentase status "Hadir" dari semua absensi NISN pada mapel & semester tsb. null kalau belum ada data absensi. */
+function nilaiKehadiranMapel_(nisn, mapel, semester, tahunAjaran) {
+  const rentang = rentangSemester_(semester, tahunAjaran);
+  const rows = sheetToObjects('Absensi').filter(function(a) {
+    if (String(a.NISN) !== String(nisn) || a.Mapel !== mapel) return false;
+    const tgl = (a.Tanggal instanceof Date) ? a.Tanggal : new Date(a.Tanggal);
+    if (isNaN(tgl.getTime())) return false;
+    return tgl >= rentang.mulai && tgl <= rentang.selesai;
+  });
+  if (!rows.length) return null;
+  const hadir = rows.filter(function(r) { return String(r.Status).toLowerCase() === 'hadir'; }).length;
+  return Number(((hadir / rows.length) * 100).toFixed(1));
+}
+
 const KOMPONEN_FORMATIF = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5'];
 const KOMPONEN_SLM = ['SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5'];
 const KOMPONEN_VALID = KOMPONEN_FORMATIF.concat(KOMPONEN_SLM, ['STS', 'SAS']);
@@ -1377,11 +1401,14 @@ function simpanKomponenNilai(nisn, mapel, semester, tahunAjaran, komponen, nilai
     return nilaiTerisi.length ? nilaiTerisi.reduce((a, b) => a + b, 0) / nilaiTerisi.length : null;
   };
 
-  const rataFormatif = rataDari(KOMPONEN_FORMATIF);
+  // Catatan: TP/Formatif SENGAJA TIDAK ikut dihitung ke Nilai Akhir (standar Kurmer: TP jadi
+  // deskripsi/capaian kompetensi saja, lihat menu Capaian TP Otomatis & Rapor). Nilai Akhir angka
+  // dihitung murni dari komponen Sumatif (SLM, STS, SAS) + Kehadiran per mapel.
   const rataSLM = rataDari(KOMPONEN_SLM);
   const sts = ambilAngka('STS');
   const sas = ambilAngka('SAS');
-  const komponenAkhir = [rataFormatif, rataSLM, sts, sas].filter(v => v !== null);
+  const nilaiKehadiran = nilaiKehadiranMapel_(nisn, mapel, semester, tahunAjaran);
+  const komponenAkhir = [rataSLM, sts, sas, nilaiKehadiran].filter(v => v !== null);
   rowValues[idx.NilaiAkhir] = komponenAkhir.length
     ? Number((komponenAkhir.reduce((a, b) => a + b, 0) / komponenAkhir.length).toFixed(1))
     : '';
