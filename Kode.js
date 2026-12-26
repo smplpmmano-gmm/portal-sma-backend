@@ -174,6 +174,8 @@ function routeAction(action, params) {
     case 'perangkatAjar_list': return perangkatAjarList(params);
     case 'perangkatAjar_simpan': return perangkatAjarSimpan(params);
     case 'perangkatAjar_hapus': return perangkatAjarHapus(params.id);
+    case 'catatanWaliKelas_list': return catatanWaliKelasList(params);
+    case 'catatanWaliKelas_simpan': return catatanWaliKelasSimpan(params);
     case 'cuti_ajukan': return cutiAjukan(params);
     case 'cuti_list': return cutiList(params.nip);
     case 'presensiDiri_input': return presensiDiriInput(params);
@@ -368,6 +370,7 @@ function setupSemuaSheet() {
     'Prota': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan'],
     'Prosem': ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan'],
     'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan'],
+    'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -2601,6 +2604,53 @@ function perangkatAjarHapus(id) {
     if (data[i][0] == id) { sheet.deleteRow(i + 1); return { success: true, message: 'Data dihapus' }; }
   }
   return { success: false, error: 'Data tidak ditemukan' };
+}
+
+// --- CATATAN WALI KELAS ---
+function catatanWaliKelasList(params) {
+  if (!params.kelas || !params.semester || !params.tahunAjaran) {
+    return { success: false, error: 'Kelas/semester/tahun ajaran wajib diisi' };
+  }
+  const siswa = sheetToObjects('Siswa').filter(s => s.Kelas === params.kelas);
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru']);
+  const catatanSemua = sheetToObjects('CatatanWaliKelas').filter(c =>
+    String(c.Semester) === String(params.semester) && String(c.TahunAjaran) === String(params.tahunAjaran)
+  );
+  const peta = {};
+  catatanSemua.forEach(c => { peta[c.NISN] = c.Catatan; });
+  const data = siswa.map(s => ({ nisn: s.NISN, nama: s.Nama, catatan: peta[s.NISN] || '' }))
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+  return { success: true, data: data };
+}
+
+function catatanWaliKelasSimpan(params) {
+  if (!params.nisn || !params.kelas || !params.semester || !params.nip) {
+    return { success: false, error: 'Data tidak lengkap' };
+  }
+  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru']);
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const idx = {};
+  headers.forEach((h, i) => idx[h] = i);
+
+  let rowIndex = -1;
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][idx.NISN]) === String(params.nisn) &&
+        String(data[i][idx.Semester]) === String(params.semester) &&
+        String(data[i][idx.TahunAjaran]) === String(tahunAjaran)) {
+      rowIndex = i; break;
+    }
+  }
+
+  if (rowIndex === -1) {
+    const id = 'CWK' + new Date().getTime() + Math.floor(Math.random() * 1000);
+    sheet.appendRow([id, params.nisn, params.kelas, params.semester, tahunAjaran, params.catatan || '', params.nip]);
+  } else {
+    sheet.getRange(rowIndex + 1, idx.Catatan + 1).setValue(params.catatan || '');
+    sheet.getRange(rowIndex + 1, idx.NIPGuru + 1).setValue(params.nip);
+  }
+  return { success: true, message: 'Catatan tersimpan' };
 }
 
 function setupSheetGeneric_(nama, header) {
