@@ -3490,14 +3490,34 @@ function suratFormatTanggalIndo(tglStr) {
   return d.getDate() + ' ' + bulan[d.getMonth()] + ' ' + d.getFullYear();
 }
 
-function suratNomorBerikutnya(jenisSurat) {
+// Kode klasifikasi arsip (Permendagri 83/2022, Lampiran B) per jenis surat.
+// Default per jenis — tetap bisa diedit manual langsung di field Nomor Surat
+// saat membuat surat, sesuai isi surat yang sebenarnya.
+var SURAT_KODE_KLASIFIKASI = {
+  'SKS': '400.3.12.1',            // Surat keterangan siswa aktif
+  'SPS': '400.3.12.1',            // Surat keterangan pindah sekolah
+  'MUTASI_TERIMA': '400.3.12.1',  // Surat keterangan mutasi terima
+  'LAINNYA': '400.3.12.1',        // Surat keterangan siswa lainnya
+  'PANGGILAN_ORTU': '400.3.12.1', // Data dan berkas kasus siswa
+  'SU': '000.1.5',                // Undangan dan notula rapat
+  'SE': '400.14.4.3'              // Pengumuman/pemberitaan
+};
+
+// Nomor urut berjalan 1 Januari s.d. 31 Desember, satu urutan gabungan
+// untuk SEMUA jenis surat keluar (bukan per jenis), kembali ke 001 di
+// tahun berikutnya. Dihitung dari TanggalSurat tiap baris SuratOtomatisLog;
+// bila kosong/tidak valid, pakai TanggalDibuat sebagai cadangan.
+function suratNomorBerikutnya(tahunSekarang) {
   var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
   var data = sheet.getDataRange().getValues();
   var headers = data[0];
-  var idxJenis = headers.indexOf('JenisSurat');
+  var idxTglSurat = headers.indexOf('TanggalSurat');
+  var idxTglDibuat = headers.indexOf('TanggalDibuat');
   var count = 0;
   for (var i = 1; i < data.length; i++) {
-    if (data[i][idxJenis] === jenisSurat) count++;
+    var tgl = new Date(data[i][idxTglSurat]);
+    if (isNaN(tgl.getTime())) tgl = new Date(data[i][idxTglDibuat]);
+    if (!isNaN(tgl.getTime()) && tgl.getFullYear() === tahunSekarang) count++;
   }
   return count + 1;
 }
@@ -3506,10 +3526,10 @@ function suratNomorOtomatis(e) {
   var jenis = e.parameter.jenis;
   var bulan = new Date().getMonth() + 1;
   var tahun = new Date().getFullYear();
-  var urut = suratNomorBerikutnya(jenis);
-  var kodeJenis = { 'SKS': 'SKS', 'SPS': 'SKPS', 'MUTASI_TERIMA': 'SK MUTASI', 'LAINNYA': 'SP', 'SE': 'SE' };
+  var urut = suratNomorBerikutnya(tahun);
+  var kodeKlasifikasi = SURAT_KODE_KLASIFIKASI[jenis] || '000';
   var nomorStr = String(urut).length < 3 ? ('00' + urut).slice(-3) : String(urut);
-  var nomor = '420/' + nomorStr + '/' + (kodeJenis[jenis] || jenis) + '/SMAN-30 HALSEL/' + suratBulanRomawi(bulan) + '/' + tahun;
+  var nomor = kodeKlasifikasi + '/' + nomorStr + '/SMAN30HS/' + suratBulanRomawi(bulan) + '/' + tahun;
   return { success: true, nomor: nomor };
 }
 
