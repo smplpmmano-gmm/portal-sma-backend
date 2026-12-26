@@ -297,6 +297,8 @@ function routeAction(action, params) {
     case 'surat_generate_panggilan_ortu': return suratGeneratePanggilanOrtu({parameter: params});
     case 'surat_preview_se': return suratPreviewSE({parameter: params});
     case 'surat_generate_se': return suratGenerateSE({parameter: params});
+    case 'surat_preview_sk_st': return suratPreviewSKST({parameter: params});
+    case 'surat_generate_sk_st': return suratGenerateSKST({parameter: params});
 
 
     // --- SISWA (read-only sebagian besar) ---
@@ -3500,7 +3502,9 @@ var SURAT_KODE_KLASIFIKASI = {
   'LAINNYA': '400.3.12.1',        // Surat keterangan siswa lainnya
   'PANGGILAN_ORTU': '400.3.12.1', // Data dan berkas kasus siswa
   'SU': '000.1.5',                // Undangan dan notula rapat
-  'SE': '400.14.4.3'              // Pengumuman/pemberitaan
+  'SE': '400.14.4.3',             // Pengumuman/pemberitaan
+  'SURAT_TUGAS': '800.1.11.1',    // Surat perintah/surat tugas
+  'SK_KEPANITIAAN': ''            // Kode mengikuti kegiatan — isi manual
 };
 
 // Nomor urut berjalan 1 Januari s.d. 31 Desember, satu urutan gabungan
@@ -4076,6 +4080,99 @@ function suratGenerateSE(e) {
   var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
   var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
   sheet.appendRow([id, p.nomorSurat, 'SE', p.tanggalSurat, p.tujuan || '', p.dibuatOleh || '', linkDoc, new Date()]);
+
+  return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
+}
+
+// ===================== SK KEPANITIAAN / SURAT TUGAS =====================
+function suratBuildHtmlSKST(p) {
+  var isSK = p.tipeDokumen !== 'ST';
+  var judulDokumen = isSK ? 'KEPUTUSAN KEPALA SEKOLAH' : 'SURAT TUGAS KEPALA SEKOLAH';
+  var kop = suratBuildKop('sk');
+  var tglSurat = p.tanggalSurat ? suratFormatTanggalIndo(p.tanggalSurat) : '...';
+
+  var menimbangList = (p.menimbang || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var mengingatList = (p.mengingat || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var diktumList = (p.diktum || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+  var hurufAbjad = ['a','b','c','d','e','f','g','h'];
+  var diktumLabel = ['PERTAMA','KEDUA','KETIGA','KEEMPAT','KELIMA','KEENAM','KETUJUH'];
+  var lampiran = [];
+  try { lampiran = JSON.parse(p.lampiran || '[]'); } catch (e) { lampiran = []; }
+
+  var menimbangHtml = menimbangList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 3mm;">' + menimbangList.map(function(s, i) {
+        return '<tr><td style="border:none; width:18px; vertical-align:top;">' + (hurufAbjad[i] || (i + 1)) + '.</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+  var mengingatHtml = mengingatList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 3mm;">' + mengingatList.map(function(s, i) {
+        return '<tr><td style="border:none; width:18px; vertical-align:top;">' + (i + 1) + '.</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+  var diktumHtml = diktumList.length
+    ? '<table style="border:none; border-collapse:collapse; margin:0 0 5mm;">' + diktumList.map(function(s, i) {
+        return '<tr><td style="border:none; width:70px; vertical-align:top;"><b>' + (diktumLabel[i] || ('DIKTUM ' + (i + 1))) + '</b> &nbsp;:</td><td style="border:none; text-align:justify; vertical-align:top;">' + s + '</td></tr>';
+      }).join('') + '</table>'
+    : '';
+  var lampiranHtml = lampiran.length
+    ? '<table style="width:100%; border-collapse:collapse; margin:5mm 0; font-size:11pt;" border="1">' +
+        '<tr><th style="padding:4px; border:1px solid #000;">No</th><th style="padding:4px; border:1px solid #000;">Nama</th><th style="padding:4px; border:1px solid #000;">Jabatan dalam Panitia/Tugas</th><th style="padding:4px; border:1px solid #000;">Jabatan di Sekolah</th></tr>' +
+        lampiran.map(function(r, i) {
+          return '<tr><td style="padding:4px; border:1px solid #000; text-align:center;">' + (i + 1) + '</td><td style="padding:4px; border:1px solid #000;">' + (r.nama || '') + '</td><td style="padding:4px; border:1px solid #000;">' + (r.jabatanPanitia || '') + '</td><td style="padding:4px; border:1px solid #000;">' + (r.jabatanSekolah || '') + '</td></tr>';
+        }).join('') +
+      '</table>'
+    : '';
+
+  var body = '' + kop +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 1mm;">' + judulDokumen + '</p>' +
+    '<p style="text-align:center; font-size:12pt; margin:0 0 1mm;">NOMOR: ' + (p.nomorSurat || '...') + '</p>' +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 5mm;">TENTANG<br>' + (p.tentang || '').toUpperCase() + '</p>' +
+    '<p style="text-align:center; font-weight:bold; font-size:12pt; margin:0 0 5mm;">KEPALA SMA NEGERI 30 HALMAHERA SELATAN</p>' +
+    '<p style="margin:0 0 2mm;"><b>Menimbang</b></p>' + menimbangHtml +
+    '<p style="margin:0 0 2mm;"><b>Mengingat</b></p>' + mengingatHtml +
+    '<p style="text-align:center; font-weight:bold; margin:0 0 3mm;">MEMUTUSKAN:</p>' +
+    '<p style="margin:0 0 2mm;"><b>Menetapkan</b></p>' +
+    diktumHtml +
+    lampiranHtml +
+    '<table style="width:170mm; border:none; border-collapse:collapse; margin-top:8mm;"><tr>' +
+      '<td style="width:105mm; border:none;">&nbsp;</td>' +
+      '<td style="width:65mm; border:none; vertical-align:top;">' +
+        'Ditetapkan di Mano<br>Pada tanggal ' + tglSurat + '<br>Kepala Sekolah<br><br><br><br>' +
+        '<span style="font-weight:bold; text-decoration:underline;">' + SURAT_KEPSEK_NAMA + '</span><br>' +
+        'NIP. ' + SURAT_KEPSEK_NIP.replace(/ /g, '') +
+      '</td>' +
+    '</tr></table>';
+  return suratWrapDokumen(body, 'Rockwell');
+}
+
+function suratPreviewSKST(e) {
+  return { success: true, html: suratBuildHtmlSKST(e.parameter) };
+}
+
+function suratGenerateSKST(e) {
+  var p = e.parameter;
+  var html = suratBuildHtmlSKST(p);
+  var blob = Utilities.newBlob(html, 'text/html', 'surat.html');
+  var isSK = p.tipeDokumen !== 'ST';
+  var jenisLog = isSK ? 'SK_KEPANITIAAN' : 'SURAT_TUGAS';
+  var namaFile = (isSK ? 'SK - ' : 'ST - ') + (p.tentang || 'Tanpa Judul') + ' - ' + p.nomorSurat;
+  var file = Drive.Files.create({
+    name: namaFile,
+    mimeType: 'application/vnd.google-apps.document'
+  }, blob);
+
+  var doc = DocumentApp.openById(file.id);
+  doc.getBody().setMarginTop(56.7).setMarginBottom(56.7).setMarginLeft(56.7).setMarginRight(56.7);
+  doc.saveAndClose();
+
+  DriveApp.getFileById(file.id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+  var sheet = SpreadsheetApp.openById('11bJx1vnWwHskUV3-_CE79ItGQXK0-O6keoDoyu-jwKg').getSheetByName('SuratOtomatisLog');
+  var id = 'SO' + new Date().getTime();
+  var linkDoc = 'https://docs.google.com/document/d/' + file.id + '/edit';
+  var linkWord = 'https://docs.google.com/document/d/' + file.id + '/export?format=docx';
+  var linkPdf = 'https://docs.google.com/document/d/' + file.id + '/export?format=pdf';
+  sheet.appendRow([id, p.nomorSurat, jenisLog, p.tanggalSurat, p.tentang || '', p.dibuatOleh || '', linkDoc, new Date()]);
 
   return { success: true, linkDoc: linkDoc, linkWord: linkWord, linkPdf: linkPdf, message: 'Surat berhasil dibuat' };
 }
