@@ -374,7 +374,7 @@ function setupSemuaSheet() {
     'Prota': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan'],
     'Prosem': ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan'],
     'PerangkatAjar': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'Elemen', 'CP', 'ATP', 'KKTP', 'TP', 'Pertemuan', 'KKTPAngka'],
-    'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler'],
+    'CatatanWaliKelas': ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler', 'MapelPilihan'],
     'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
@@ -2663,7 +2663,7 @@ function catatanWaliKelasList(params) {
     return { success: false, error: 'Kelas/semester/tahun ajaran wajib diisi' };
   }
   const siswa = sheetToObjects('Siswa').filter(s => s.Kelas === params.kelas);
-  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler']);
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler', 'MapelPilihan']);
   const catatanSemua = sheetToObjects('CatatanWaliKelas').filter(c =>
     String(c.Semester) === String(params.semester) && String(c.TahunAjaran) === String(params.tahunAjaran)
   );
@@ -2672,7 +2672,8 @@ function catatanWaliKelasList(params) {
   const data = siswa.map(s => ({
     nisn: s.NISN, nama: s.Nama,
     catatan: (peta[s.NISN] && peta[s.NISN].Catatan) || '',
-    ekstrakurikuler: (peta[s.NISN] && peta[s.NISN].Ekstrakurikuler) || ''
+    ekstrakurikuler: (peta[s.NISN] && peta[s.NISN].Ekstrakurikuler) || '',
+    mapelPilihan: (peta[s.NISN] && peta[s.NISN].MapelPilihan) || ''
   })).sort((a, b) => a.nama.localeCompare(b.nama));
   return { success: true, data: data };
 }
@@ -2682,7 +2683,7 @@ function catatanWaliKelasSimpan(params) {
     return { success: false, error: 'Data tidak lengkap' };
   }
   const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
-  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler']);
+  const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler', 'MapelPilihan']);
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
   const idx = {};
@@ -2699,12 +2700,17 @@ function catatanWaliKelasSimpan(params) {
 
   if (rowIndex === -1) {
     const id = 'CWK' + new Date().getTime() + Math.floor(Math.random() * 1000);
-    sheet.appendRow([id, params.nisn, params.kelas, params.semester, tahunAjaran, params.catatan || '', params.nip, params.ekstrakurikuler || '']);
+    sheet.appendRow([id, params.nisn, params.kelas, params.semester, tahunAjaran, params.catatan || '', params.nip, params.ekstrakurikuler || '', params.mapelPilihan || '']);
   } else {
-    sheet.getRange(rowIndex + 1, idx.Catatan + 1).setValue(params.catatan || '');
-    sheet.getRange(rowIndex + 1, idx.NIPGuru + 1).setValue(params.nip);
-    if (idx.Ekstrakurikuler !== undefined) {
+    // Hanya menimpa kolom yang memang dikirim (supaya Admin yang hanya isi Mapel Pilihan
+    // tidak menghapus Catatan/Ekstrakurikuler yang sudah diisi Wali Kelas, atau sebaliknya).
+    if (params.catatan !== undefined) sheet.getRange(rowIndex + 1, idx.Catatan + 1).setValue(params.catatan || '');
+    if (params.nip) sheet.getRange(rowIndex + 1, idx.NIPGuru + 1).setValue(params.nip);
+    if (idx.Ekstrakurikuler !== undefined && params.ekstrakurikuler !== undefined) {
       sheet.getRange(rowIndex + 1, idx.Ekstrakurikuler + 1).setValue(params.ekstrakurikuler || '');
+    }
+    if (idx.MapelPilihan !== undefined && params.mapelPilihan !== undefined) {
+      sheet.getRange(rowIndex + 1, idx.MapelPilihan + 1).setValue(params.mapelPilihan || '');
     }
   }
   return { success: true, message: 'Catatan tersimpan' };
@@ -2807,11 +2813,25 @@ function raporSiswa(params) {
     return { success: false, error: 'Data siswa tidak ditemukan' };
   }
 
-  // --- Daftar mapel yang diajarkan di kelas ini: ambil dari Jadwal (menentukan mapel APA SAJA, bukan urutannya) ---
-  const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
-  const urutanMapel = [];
-  jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
-  // Urutan tampil pakai urutan BAKU rapor resmi (PAI, PKN, B.Indonesia, dst), bukan urutan baris Jadwal.
+  // --- Catatan Wali Kelas (diambil lebih awal karena juga menyimpan Mapel Pilihan siswa XI/XII) ---
+  const catatanRow = sheetToObjects('CatatanWaliKelas').find(c =>
+    String(c.NISN) === String(params.nisn) &&
+    String(c.Semester) === String(params.semester) && c.TahunAjaran === params.tahunAjaran
+  );
+
+  // --- Daftar mapel siswa ini ---
+  // Kalau Wali Kelas/Admin sudah mengisi "Mapel Pilihan" untuk siswa ini (penting untuk Kelas XI/XII yang
+  // punya mapel pilihan, misal Fisika vs Geografi), pakai daftar itu. Kalau belum, pakai semua mapel di
+  // Jadwal kelasnya (aman untuk Kelas X yang belum ada sistem peminatan).
+  let urutanMapel;
+  if (catatanRow && String(catatanRow.MapelPilihan || '').trim() !== '') {
+    urutanMapel = String(catatanRow.MapelPilihan).split(',').map(function(m) { return m.trim(); }).filter(Boolean);
+  } else {
+    const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
+    urutanMapel = [];
+    jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
+  }
+  // Urutan tampil pakai urutan BAKU rapor resmi (PAI, PKN, B.Indonesia, dst), bukan urutan asal datanya.
   // Mapel di luar daftar baku (elektif dll) ditaruh di akhir, urut sesuai kemunculan pertamanya.
   urutanMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
@@ -2869,11 +2889,7 @@ function raporSiswa(params) {
     else if (st.indexOf('alpa') !== -1 || st.indexOf('tanpa') !== -1) absensi.alpa++;
   });
 
-  // --- Catatan Wali Kelas & Ekstrakurikuler ---
-  const catatanRow = sheetToObjects('CatatanWaliKelas').find(c =>
-    String(c.NISN) === String(params.nisn) &&
-    String(c.Semester) === String(params.semester) && c.TahunAjaran === params.tahunAjaran
-  );
+  // --- Ekstrakurikuler (dari catatanRow yang sudah diambil di atas) ---
   const ekstrakurikuler = [];
   if (catatanRow && catatanRow.Ekstrakurikuler) {
     String(catatanRow.Ekstrakurikuler).split('\n').forEach(function(baris) {
