@@ -301,7 +301,6 @@ function routeAction(action, params) {
     case 'siswa_nilai': return nilaiByNISN(params.nisn);
     case 'siswa_absensi': return absensiByNISN(params.nisn);
     case 'siswa_jadwal': return jadwalByKelas(params.kelas);
-    case 'siswaProfil': return siswaProfil(params.nisn);
     case 'akun_ubahPassword': return akunUbahPassword(params);
     case 'poin_siswaByNISN': return poinSiswaByNISN(params.nisn);
     case 'pengajuanIzin_simpan': return pengajuanIzinSimpan(params);
