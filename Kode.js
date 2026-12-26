@@ -380,7 +380,7 @@ function setupSemuaSheet() {
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
     'Angket': ['NISN', 'JenisAngket', 'JawabanJSON', 'TanggalIsi'],
     'RPP': ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'Semester', 'AlokasiWaktu', 'ModelPembelajaran', 'Topik',
-      'CapaianPembelajaran', 'Tujuan', 'IdentifikasiPD', 'Materi', 'LintasDisiplin', 'Lingkungan', 'Kemitraan', 'PraktikPedagogis', 'PemanfaatanDigital',
+      'Tujuan', 'IdentifikasiPD', 'Materi', 'LintasDisiplin', 'Lingkungan', 'Kemitraan', 'PraktikPedagogis', 'PemanfaatanDigital',
       'LangkahAwal', 'LangkahMemahami', 'LangkahMengaplikasi', 'LangkahMerefleksi', 'LangkahPenutup',
       'AsesmenAwal', 'AsesmenProses', 'AsesmenAkhir', 'DimensiProfilLulusan', 'TanggalBuat'],
     'Cuti': ['NIP', 'TanggalMulai', 'TanggalSelesai', 'Alasan', 'Status'],
