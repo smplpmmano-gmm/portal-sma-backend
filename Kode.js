@@ -147,6 +147,7 @@ function routeAction(action, params) {
     case 'pengaturan_list': return pengaturanList();
     case 'pengaturan_save': return pengaturanSave(params);
     case 'pengumuman_list': return pengumumanList(params.role);
+    case 'pengumuman_listSemua': return pengumumanListSemua();
     case 'pengumuman_save': return pengumumanSimpan(params);
     case 'pengumuman_hapus': return pengumumanHapus(params.id);
     case 'statistik_dashboard': return statistikDashboard();
@@ -354,7 +355,7 @@ function setupSemuaSheet() {
     'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
-    'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole'],
+    'Pengumuman': ['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai'],
     'Surat': ['ID', 'Jenis', 'DataJSON', 'TanggalBuat', 'DibuatOleh'],
     'Konseling': ['ID', 'NISN', 'TanggalSesi', 'Catatan', 'NIPGuruBK', 'Kategori'],
     'Angket': ['NISN', 'JenisAngket', 'JawabanJSON', 'TanggalIsi'],
@@ -901,9 +902,16 @@ function statistikDashboard() {
 }
 
 // ===== PENGUMUMAN (dibuat Admin, ditarget ke peran tertentu) =====
+function pengumumanMasihBerlaku(p) {
+  if (!p.BerlakuSampai) return true; // tanpa batas waktu = selalu tampil
+  const batas = new Date(p.BerlakuSampai);
+  batas.setHours(23, 59, 59, 999); // tetap tampil penuh sampai akhir hari tanggal batas
+  return new Date() <= batas;
+}
 function pengumumanList(role) {
   let data = sheetToObjects('Pengumuman');
   if (role && role !== 'Admin') {
+    data = data.filter(pengumumanMasihBerlaku); // Admin tetap lihat yang sudah lewat, untuk kelola/hapus
     data = data.filter(function(p) {
       const target = (p.TargetRole || '').toString();
       if (target === 'Semua') return true;
@@ -916,7 +924,9 @@ function pengumumanList(role) {
 
 function pengumumanListSemua() {
   // Versi tanpa batas 5 — dipakai di tabel "Daftar Pengumuman" Admin supaya semua histori kelihatan
+  // (termasuk yang sudah kedaluwarsa, ditandai lewat field StatusTampil)
   let data = sheetToObjects('Pengumuman');
+  data.forEach(function(p) { p.StatusTampil = pengumumanMasihBerlaku(p) ? 'Aktif' : 'Sudah Lewat'; });
   data.sort(function(a, b) { return new Date(b.Tanggal) - new Date(a.Tanggal); });
   return { success: true, data: data };
 }
@@ -926,12 +936,12 @@ function pengumumanSimpan(params) {
   let sheet = ss.getSheetByName('Pengumuman');
   if (!sheet) {
     sheet = ss.insertSheet('Pengumuman');
-    sheet.appendRow(['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole']);
+    sheet.appendRow(['ID', 'Judul', 'Isi', 'Tanggal', 'DibuatOleh', 'TargetRole', 'BerlakuSampai']);
     sheet.setFrozenRows(1);
   }
   const id = 'PGM' + new Date().getTime();
   const tanggal = new Date();
-  sheet.appendRow([id, params.judul, params.isi, tanggal, params.dibuatOleh || '', params.targetRole || 'Semua']);
+  sheet.appendRow([id, params.judul, params.isi, tanggal, params.dibuatOleh || '', params.targetRole || 'Semua', params.berlakuSampai || '']);
   return { success: true, message: 'Pengumuman berhasil diterbitkan', id: id };
 }
 
