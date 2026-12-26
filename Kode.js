@@ -2784,19 +2784,28 @@ function raporSiswa(params) {
   jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
 
   // --- Nilai + capaian TP (narasi per-TP) per mapel ---
+  // Dasarnya daftar mapel di Jadwal kelas ini (supaya baris mapel SELALU tampil walau guru belum input nilai).
+  // Mapel yang ada Nilai tapi tak ada di Jadwal tetap ditampilkan, ditaruh di urutan akhir.
   const nilaiRows = sheetToObjects('Nilai').filter(n =>
     String(n.NISN) === String(params.nisn) &&
     String(n.Semester) === String(params.semester) && n.TahunAjaran === params.tahunAjaran
   );
+  const nilaiPerMapel = {};
+  nilaiRows.forEach(n => { nilaiPerMapel[n.Mapel] = n; });
+  const daftarMapel = urutanMapel.slice();
+  nilaiRows.forEach(n => { if (daftarMapel.indexOf(n.Mapel) === -1) daftarMapel.push(n.Mapel); });
+
   const semuaPA = sheetToObjects('PerangkatAjar');
-  let nilai = nilaiRows.map(n => {
+  let nilai = daftarMapel.map(mapel => {
+    const n = nilaiPerMapel[mapel] || null;
     const paRows = semuaPA.filter(p =>
-      p.Mapel === n.Mapel && p.Kelas === siswa.Kelas &&
+      p.Mapel === mapel && p.Kelas === siswa.Kelas &&
       String(p.Semester) === String(params.semester) && p.TahunAjaran === params.tahunAjaran &&
       String(p.TP || '').trim() !== ''
     );
     const baris = [];
     paRows.forEach((p, i) => {
+      if (!n) return;
       const kolom = 'TP' + (i + 1);
       const nilaiNum = parseFloat(n[kolom]);
       const kktpNum = parseFloat(p.KKTPAngka);
@@ -2804,15 +2813,12 @@ function raporSiswa(params) {
       const frasa = nilaiNum >= kktpNum ? 'menunjukkan pemahaman dalam' : 'membutuhkan bimbingan dalam';
       baris.push(siswa.Nama + ' ' + frasa + ' ' + String(p.TP).trim().replace(/[.,]+$/, '') + ',');
     });
-    const urutanIdx = urutanMapel.indexOf(n.Mapel);
     return {
-      mapel: n.Mapel,
-      noMapel: urutanIdx === -1 ? (urutanMapel.length + 1) : (urutanIdx + 1),
-      nilaiAkhir: n.NilaiAkhir,
+      mapel: mapel,
+      nilaiAkhir: n ? n.NilaiAkhir : '',
       capaianBaris: baris
     };
-  }).sort((a, b) => a.noMapel - b.noMapel);
-  // Nomor tampil berurut 1..n sesuai posisi di Jadwal (mapel yang tak ada di Jadwal taruh di akhir, tetap diberi nomor lanjut)
+  });
   nilai.forEach((n, i) => { n.noMapel = i + 1; });
 
   // --- Absensi (dihitung dari rentang tanggal semester, karena sheet Absensi belum punya kolom semester) ---
