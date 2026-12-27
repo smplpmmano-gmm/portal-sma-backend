@@ -1354,6 +1354,7 @@ function nilaiInputBulk(params) {
     return { success: false, error: 'Tidak ada siswa untuk disimpan' };
   }
   const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  if (nilaiTerkunci_(params.semester, tahunAjaran)) return { success: false, error: PESAN_NILAI_TERKUNCI };
   daftar.forEach(d => {
     simpanKomponenNilai(d.nisn, params.mapel, params.semester, tahunAjaran, params.komponen, d.nilai, params.nip);
   });
@@ -1388,7 +1389,27 @@ const KOMPONEN_FORMATIF = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5'];
 const KOMPONEN_SLM = ['SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5'];
 const KOMPONEN_VALID = KOMPONEN_FORMATIF.concat(KOMPONEN_SLM, ['STS', 'SAS']);
 
+/** Semester disimpan sebagai '1' (Ganjil) / '2' (Genap). */
+function normSemesterNilai_(sem) {
+  const t = String(sem || '').trim().toLowerCase();
+  if (t === 'ganjil' || t === '1') return '1';
+  if (t === 'genap' || t === '2') return '2';
+  return String(sem || '');
+}
+/** Nilai dikunci per semester lewat Pengaturan: Key=KunciNilai, Value cth. "1|2026/2027" (pisahkan dengan koma untuk beberapa). */
+function nilaiTerkunci_(semester, tahunAjaran) {
+  const p = sheetToObjects('Pengaturan').find(x => x.Key === 'KunciNilai');
+  if (!p || !p.Value) return false;
+  const target = normSemesterNilai_(semester) + '|' + String(tahunAjaran || '').trim();
+  return String(p.Value).split(',').some(v => {
+    const a = v.trim().split('|');
+    return a.length === 2 && (normSemesterNilai_(a[0]) + '|' + a[1].trim()) === target;
+  });
+}
+const PESAN_NILAI_TERKUNCI = 'Nilai semester ini sudah dikunci (arsip). Hubungi Admin jika perlu perubahan.';
 function simpanKomponenNilai(nisn, mapel, semester, tahunAjaran, komponen, nilai, nip) {
+  semester = normSemesterNilai_(semester);
+  if (nilaiTerkunci_(semester, tahunAjaran)) return { success: false, error: PESAN_NILAI_TERKUNCI };
   if (KOMPONEN_VALID.indexOf(komponen) === -1) {
     return { success: false, error: 'Komponen nilai tidak dikenal: ' + komponen };
   }
