@@ -2951,6 +2951,10 @@ function raporSiswa(params) {
     if (pilihanTeks && String(n.NilaiAkhir === undefined ? '' : n.NilaiAkhir).trim() === '') return;
     if (daftarMapel.indexOf(mc) === -1) daftarMapel.push(mc);
   });
+  // Koding hanya ada di Kelas X; di Kelas XI/XII tidak ditampilkan di rapor.
+  if (/^XI/i.test(String(siswa.Kelas || '').trim())) {
+    for (let i = daftarMapel.length - 1; i >= 0; i--) { if (String(daftarMapel[i]).trim().toUpperCase() === 'KODING') daftarMapel.splice(i, 1); }
+  }
   daftarMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
   const semuaPA = sheetToObjects('PerangkatAjar');
