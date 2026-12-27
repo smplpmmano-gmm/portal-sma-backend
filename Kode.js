@@ -3083,7 +3083,9 @@ function cutiList(nip) {
 
 /** Presensi harian guru sendiri (bukan presensi siswa — sheet terpisah: PresensiGuru). */
 function presensiDiriInput(params) {
-  if (!params.nip || !params.tanggal || !params.status) {
+  // Tanggal selalu otomatis hari ini (waktu server, WIT) — tidak diisi manual.
+  params.tanggal = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'yyyy-MM-dd');
+  if (!params.nip || !params.status) {
     return { success: false, error: 'Data presensi tidak lengkap' };
   }
   const sheet = getSheet('PresensiGuru');
