@@ -162,6 +162,9 @@ function routeAction(action, params) {
   switch (action) {
     // --- AUTH (semua role) ---
     case 'login': return login(params.username, params.password);
+    case 'admin_legerNilai': return adminLegerNilai(params);
+    case 'admin_nilaiSimpan': return adminNilaiSimpan(params);
+    case 'admin_nilaiHapus': return adminNilaiHapus(params);
     case 'admin_cadanganSekarang': return { success: true, message: 'Cadangan dibuat: ' + buatCadangan_() };
     case 'siswa_profil': return siswaProfil(params.refID);
 
@@ -2870,6 +2873,85 @@ function canonMapel_(m) {
   const t = String(m || '').trim();
   if (/^sejarah\s+(tingkat\s+lanjut|t\.?\s?l\.?)$/i.test(t)) return 'SEJARAH T.L';
   return t;
+}
+
+// =====================================================
+// LEGER NILAI (Admin) — lihat, ubah, hapus nilai semua siswa per kelas
+// =====================================================
+function adminLegerNilai(params) {
+  const kelas = String(params.kelas || '').trim();
+  const semester = normSemesterNilai_(params.semester || '1');
+  const ta = String(params.tahunAjaran || '').trim();
+  if (!kelas) return { success: false, error: 'Pilih kelas dulu' };
+  const siswa = sheetToObjects('Siswa').filter(x => String(x.Kelas) === kelas)
+    .sort((x, y) => String(x.Nama).localeCompare(String(y.Nama)));
+  const nisnSet = {}; siswa.forEach(x => { nisnSet[String(x.NISN)] = true; });
+  const rows = sheetToObjects('Nilai').filter(n => nisnSet[String(n.NISN)] &&
+    normSemesterNilai_(n.Semester) === semester && (!ta || String(n.TahunAjaran) === ta));
+  const tingkatXI = /^XI/i.test(kelas);
+  const mapelSet = {};
+  const nilai = [];
+  rows.forEach(n => {
+    const mc = canonMapel_(n.Mapel);
+    if (tingkatXI && String(mc).toUpperCase() === 'KODING') return; // Koding hanya Kelas X
+    mapelSet[mc] = true;
+    nilai.push({
+      nisn: String(n.NISN), mapel: mc, mapelAsli: String(n.Mapel), nilaiAkhir: n.NilaiAkhir,
+      tercapai: n.CapaianTercapai || '', belum: n.CapaianBelum || '', diinputOleh: n.DiinputOleh || ''
+    });
+  });
+  const mapel = Object.keys(mapelSet).sort((x, y) => urutanBakuMapel_(x) - urutanBakuMapel_(y));
+  return { success: true, siswa: siswa.map(x => ({ nisn: String(x.NISN), nama: x.Nama })), mapel: mapel, nilai: nilai };
+}
+function cariBarisNilai_(data, idx, nisn, mapel, semester, ta) {
+  const mc = canonMapel_(mapel).toUpperCase();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][idx.NISN]) === String(nisn) &&
+        canonMapel_(data[i][idx.Mapel]).toUpperCase() === mc &&
+        normSemesterNilai_(data[i][idx.Semester]) === semester &&
+        String(data[i][idx.TahunAjaran]) === String(ta)) return i;
+  }
+  return -1;
+}
+function adminNilaiSimpan(params) {
+  const nisn = String(params.nisn || '').trim(), mapel = String(params.mapel || '').trim();
+  const semester = normSemesterNilai_(params.semester), ta = String(params.tahunAjaran || '').trim();
+  if (!nisn || !mapel || !ta) return { success: false, error: 'Data nilai tidak lengkap' };
+  const nilaiAkhir = String(params.nilaiAkhir === undefined ? '' : params.nilaiAkhir).trim();
+  if (nilaiAkhir !== '' && (isNaN(Number(nilaiAkhir)) || Number(nilaiAkhir) < 0 || Number(nilaiAkhir) > 100)) {
+    return { success: false, error: 'Nilai harus angka 0-100' };
+  }
+  const sheet = getSheet('Nilai');
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0]; const idx = {};
+  headers.forEach((h, i) => idx[h] = i);
+  const r = cariBarisNilai_(data, idx, nisn, mapel, semester, ta);
+  const nilaiVal = nilaiAkhir === '' ? '' : Number(nilaiAkhir);
+  if (r === -1) {
+    const baris = headers.map(() => '');
+    baris[idx.NISN] = nisn; baris[idx.Mapel] = mapel; baris[idx.Semester] = semester; baris[idx.TahunAjaran] = ta;
+    baris[idx.NilaiAkhir] = nilaiVal; baris[idx.DiinputOleh] = 'ADMIN';
+    baris[idx.CapaianTercapai] = params.tercapai || ''; baris[idx.CapaianBelum] = params.belum || '';
+    const rowNum = sheet.getLastRow() + 1;
+    sheet.getRange(rowNum, idx.NISN + 1).setNumberFormat('@');
+    sheet.getRange(rowNum, 1, 1, headers.length).setValues([baris]);
+  } else {
+    sheet.getRange(r + 1, idx.NilaiAkhir + 1).setValue(nilaiVal);
+    sheet.getRange(r + 1, idx.CapaianTercapai + 1).setValue(params.tercapai || '');
+    sheet.getRange(r + 1, idx.CapaianBelum + 1).setValue(params.belum || '');
+    sheet.getRange(r + 1, idx.DiinputOleh + 1).setValue('ADMIN');
+  }
+  return { success: true, message: 'Nilai tersimpan' };
+}
+function adminNilaiHapus(params) {
+  const sheet = getSheet('Nilai');
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0]; const idx = {};
+  headers.forEach((h, i) => idx[h] = i);
+  const r = cariBarisNilai_(data, idx, params.nisn, params.mapel, normSemesterNilai_(params.semester), params.tahunAjaran);
+  if (r === -1) return { success: false, error: 'Data nilai tidak ditemukan' };
+  sheet.deleteRow(r + 1);
+  return { success: true, message: 'Nilai dihapus' };
 }
 
 /** Mapel non-rapor (tidak muncul di rapor): Literasi, Numerasi, BK Klasikal. Kecuali sudah punya nilai. */
