@@ -2868,6 +2868,17 @@ function urutanBakuMapel_(mapel) {
   return 999;
 }
 
+/** Tanggal dari Pengaturan bisa terbaca sebagai Date (kalau Sheet mengubah teks jadi tanggal) -> tulis "19 Desember 2026". */
+function tanggalIndo_(v) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    const bln = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const d = Utilities.formatDate(v, 'Asia/Jayapura', 'd-M-yyyy').split('-');
+    return d[0] + ' ' + bln[parseInt(d[1], 10) - 1] + ' ' + d[2];
+  }
+  return String(v);
+}
+
 /** Samakan penulisan nama mapel yang sama (cth. "SEJARAH TINGKAT LANJUT" = "SEJARAH T.L" di Jadwal). */
 function canonMapel_(m) {
   const t = String(m || '').trim();
@@ -3126,7 +3137,7 @@ function raporSiswa(params) {
     waliKelas: waliKelasGuru ? { nama: waliKelasGuru.Nama, nip: waliKelasGuru.NIP } : null,
     kepalaSekolah: kepsek ? { nama: kepsek.Nama, nip: kepsek.NIP } : null,
     tempatRapor: ambilPengaturan('TempatRapor') || 'Mano',
-    tanggalRapor: ambilPengaturan('TanggalRapor') || '',
+    tanggalRapor: tanggalIndo_(ambilPengaturan('TanggalRapor')),
     orangTuaNama: siswa.NamaAyah || siswa.NamaOrangTuaWali || siswa.NamaIbu || siswa.NamaWali || ''
   };
 }
