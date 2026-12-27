@@ -121,9 +121,38 @@ function doGet(e) {
   } catch (err) {
     result = { success: false, error: err.message };
   }
+  cadanganHarianJikaPerlu_();
 
   const jsonp = callback + '(' + JSON.stringify(result) + ')';
   return ContentService.createTextOutput(jsonp).setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+// =====================================================
+// CADANGAN OTOMATIS — salinan spreadsheet maksimal 1x per 24 jam, disimpan di folder Drive
+// "Cadangan Portal SMA" (14 salinan terakhir). Dijalankan lewat permintaan masuk, tanpa trigger.
+// =====================================================
+const CADANGAN_MAKS = 14;
+function cadanganHarianJikaPerlu_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const terakhir = parseInt(props.getProperty('CADANGAN_TERAKHIR') || '0', 10);
+    if (Date.now() - terakhir < 24 * 3600 * 1000) return;
+    props.setProperty('CADANGAN_TERAKHIR', String(Date.now())); // tandai dulu agar tidak dobel
+    buatCadangan_();
+  } catch (err) { /* cadangan tidak boleh mengganggu portal */ }
+}
+function buatCadangan_() {
+  const NAMA_FOLDER = 'Cadangan Portal SMA';
+  const it = DriveApp.getFoldersByName(NAMA_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(NAMA_FOLDER);
+  const stempel = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'yyyy-MM-dd HH.mm');
+  DriveApp.getFileById(SPREADSHEET_ID).makeCopy('Cadangan DATABASE PORTAL SMA ' + stempel, folder);
+  const files = [];
+  const fi = folder.getFiles();
+  while (fi.hasNext()) { const f = fi.next(); files.push({ f: f, t: f.getDateCreated().getTime() }); }
+  files.sort(function(a, b) { return b.t - a.t; });
+  files.slice(CADANGAN_MAKS).forEach(function(x) { x.f.setTrashed(true); });
+  return stempel;
 }
 
 // =====================================================
@@ -133,6 +162,7 @@ function routeAction(action, params) {
   switch (action) {
     // --- AUTH (semua role) ---
     case 'login': return login(params.username, params.password);
+    case 'admin_cadanganSekarang': return { success: true, message: 'Cadangan dibuat: ' + buatCadangan_() };
     case 'siswa_profil': return siswaProfil(params.refID);
 
     // --- ADMIN ---
