@@ -2743,7 +2743,10 @@ function capaianTPList(params) {
       const kolom = 'TP' + (i + 1);
       const nilaiTP = n[kolom];
       const kktpNum = parseFloat(p.KKTPAngka);
-      const nilaiNum = parseFloat(nilaiTP);
+      let nilaiNum = parseFloat(nilaiTP);
+      // Kalau belum ada input nilai per-TP (mis. hasil import kolektif yang cuma punya NilaiAkhir),
+      // pakai NilaiAkhir mapel itu sebagai acuan tercapai/belum tercapai untuk tiap TP-nya.
+      if (isNaN(nilaiNum)) nilaiNum = parseFloat(n.NilaiAkhir);
       let status = '-';
       if (!isNaN(nilaiNum) && !isNaN(kktpNum)) {
         status = nilaiNum >= kktpNum ? 'Tercapai' : 'Belum Tercapai';
@@ -2804,6 +2807,30 @@ function urutanBakuMapel_(mapel) {
   return 999;
 }
 
+/** Mapel non-rapor (tidak muncul di rapor): Literasi, Numerasi, BK Klasikal. Kecuali sudah punya nilai. */
+function bukanMapelRapor_(mapel) {
+  const m = String(mapel || '').toLowerCase().trim();
+  return m === 'literasi' || m === 'numerasi' || m.indexOf('klasikal') !== -1;
+}
+
+/** Nama mapel lengkap untuk tampilan rapor (data di sheet tetap singkatan baku). */
+function namaTampilMapel_(mapel) {
+  const peta = {
+    'PAI': 'Pendidikan Agama Islam dan Budi Pekerti',
+    'PKN': 'Pendidikan Pancasila',
+    'B. INDONESIA': 'Bahasa Indonesia',
+    'B. INGGRIS': 'Bahasa Inggris',
+    'PJOK': 'Pendidikan Jasmani, Olahraga, dan Kesehatan',
+    'BTA': "Baca Tulis Al-Qur'an",
+    'SEJARAH T.L': 'Sejarah Tingkat Lanjut',
+    'SEJARAH TL': 'Sejarah Tingkat Lanjut'
+  };
+  const k = String(mapel || '').toUpperCase().trim();
+  if (peta[k]) return peta[k];
+  // Selain singkatan di atas: huruf awal kapital tiap kata (SENI BUDAYA -> Seni Budaya)
+  return k.toLowerCase().replace(/(^|\s)([a-z])/g, function(_, a, b) { return a + b.toUpperCase(); });
+}
+
 function raporSiswa(params) {
   if (!params.nisn || !params.semester || !params.tahunAjaran) {
     return { success: false, error: 'Siswa/semester/tahun ajaran wajib diisi' };
@@ -2829,7 +2856,7 @@ function raporSiswa(params) {
   } else {
     const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
     urutanMapel = [];
-    jadwalKelas.forEach(j => { if (j.Mapel && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
+    jadwalKelas.forEach(j => { if (j.Mapel && !bukanMapelRapor_(j.Mapel) && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
   }
   // Urutan tampil pakai urutan BAKU rapor resmi (PAI, PKN, B.Indonesia, dst), bukan urutan asal datanya.
   // Mapel di luar daftar baku (elektif dll) ditaruh di akhir, urut sesuai kemunculan pertamanya.
@@ -2846,6 +2873,7 @@ function raporSiswa(params) {
   nilaiRows.forEach(n => { nilaiPerMapel[n.Mapel] = n; });
   const daftarMapel = urutanMapel.slice();
   nilaiRows.forEach(n => { if (daftarMapel.indexOf(n.Mapel) === -1) daftarMapel.push(n.Mapel); });
+  daftarMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
   const semuaPA = sheetToObjects('PerangkatAjar');
   let nilai = daftarMapel.map(mapel => {
@@ -2856,17 +2884,26 @@ function raporSiswa(params) {
       String(p.TP || '').trim() !== ''
     );
     const baris = [];
-    paRows.forEach((p, i) => {
+    // Narasi hasil impor rapor (kolom CapaianTercapai/CapaianBelum di sheet Nilai) didahulukan.
+    const narTercapai = n ? String(n.CapaianTercapai || '').trim() : '';
+    const narBelum = n ? String(n.CapaianBelum || '').trim() : '';
+    if (narTercapai || narBelum) {
+      if (narTercapai) baris.push(narTercapai);
+      if (narBelum) baris.push(narBelum);
+    } else paRows.forEach((p, i) => {
       if (!n) return;
       const kolom = 'TP' + (i + 1);
-      const nilaiNum = parseFloat(n[kolom]);
+      let nilaiNum = parseFloat(n[kolom]);
+      // Kalau belum ada input nilai per-TP (mis. hasil import kolektif yang cuma punya NilaiAkhir),
+      // pakai NilaiAkhir mapel itu: di bawah KKTP berarti TP belum tercapai, di atas berarti sebaliknya.
+      if (isNaN(nilaiNum)) nilaiNum = parseFloat(n.NilaiAkhir);
       const kktpNum = parseFloat(p.KKTPAngka);
       if (isNaN(nilaiNum) || isNaN(kktpNum)) return;
       const frasa = nilaiNum >= kktpNum ? 'menunjukkan pemahaman dalam' : 'membutuhkan bimbingan dalam';
       baris.push(siswa.Nama + ' ' + frasa + ' ' + String(p.TP).trim().replace(/[.,]+$/, '') + ',');
     });
     return {
-      mapel: mapel,
+      mapel: namaTampilMapel_(mapel),
       nilaiAkhir: n ? n.NilaiAkhir : '',
       capaianBaris: baris
     };
