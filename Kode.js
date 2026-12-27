@@ -183,6 +183,8 @@ function routeAction(action, params) {
     case 'cuti_list': return cutiList(params.nip);
     case 'presensiDiri_input': return presensiDiriInput(params);
     case 'presensiDiri_rekap': return presensiDiriRekap(params.nip);
+    case 'presensiGuru_tendikCatat': return presensiGuruTendikCatat(params);
+    case 'presensiGuru_semua': return presensiGuruSemua(params);
     case 'siswaAsuh_list': return siswaAsuhList(params.nip);
     case 'catatanPerkembangan_save': return catatanPerkembanganSave(params);
     case 'catatanPerkembangan_list': return catatanPerkembanganList(params.nisn);
@@ -384,7 +386,7 @@ function setupSemuaSheet() {
       'LangkahAwal', 'LangkahMemahami', 'LangkahMengaplikasi', 'LangkahMerefleksi', 'LangkahPenutup',
       'AsesmenAwal', 'AsesmenProses', 'AsesmenAkhir', 'DimensiProfilLulusan', 'TanggalBuat'],
     'Cuti': ['NIP', 'TanggalMulai', 'TanggalSelesai', 'Alasan', 'Status'],
-    'PresensiGuru': ['NIP', 'Tanggal', 'Status'],
+    'PresensiGuru': ['NIP', 'Tanggal', 'Status', 'DicatatOleh'],
     'GuruWaliSiswa': ['NIPGuru', 'NISN'],
     'CatatanPerkembangan': ['ID', 'NISN', 'NIPGuru', 'Tanggal', 'Catatan'],
     'JurnalMengajar': ['ID', 'NIPGuru', 'Tanggal', 'Kelas', 'Mapel', 'JamKe', 'Materi', 'Kegiatan', 'SiswaTidakHadir', 'Catatan'],
@@ -3082,6 +3084,10 @@ function cutiList(nip) {
 }
 
 /** Presensi harian guru sendiri (bukan presensi siswa — sheet terpisah: PresensiGuru). */
+function tglPresensiStr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Jayapura', 'yyyy-MM-dd');
+  return String(v || '');
+}
 function presensiDiriInput(params) {
   // Tanggal selalu otomatis hari ini (waktu server, WIT) — tidak diisi manual.
   params.tanggal = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'yyyy-MM-dd');
@@ -3089,11 +3095,43 @@ function presensiDiriInput(params) {
     return { success: false, error: 'Data presensi tidak lengkap' };
   }
   const sheet = getSheet('PresensiGuru');
-  sheet.appendRow([params.nip, params.tanggal, params.status]);
+  const sudah = sheetToObjects('PresensiGuru').some(p =>
+    String(p.NIP) === String(params.nip) && tglPresensiStr_(p.Tanggal) === params.tanggal);
+  if (sudah) return { success: false, error: 'Anda sudah melakukan presensi hari ini' };
+  sheet.appendRow([params.nip, params.tanggal, params.status, 'Sendiri']);
   return { success: true, message: 'Presensi tersimpan' };
 }
 function presensiDiriRekap(nip) {
-  const data = sheetToObjects('PresensiGuru').filter(p => String(p.NIP) === String(nip));
+  const data = sheetToObjects('PresensiGuru').filter(p => String(p.NIP) === String(nip))
+    .map(p => ({ Tanggal: tglPresensiStr_(p.Tanggal), Status: p.Status, DicatatOleh: p.DicatatOleh || 'Sendiri' }));
+  return { success: true, data };
+}
+/** Tendik mencatatkan presensi guru yang lupa absen (boleh tanggal lampau). Kalau sudah ada, statusnya diperbarui. */
+function presensiGuruTendikCatat(params) {
+  if (!params.nip || !params.tanggal || !params.status) {
+    return { success: false, error: 'Data presensi tidak lengkap' };
+  }
+  const sheet = getSheet('PresensiGuru');
+  const data = sheet.getDataRange().getValues();
+  for (let r = 1; r < data.length; r++) {
+    if (String(data[r][0]) === String(params.nip) && tglPresensiStr_(data[r][1]) === params.tanggal) {
+      sheet.getRange(r + 1, 3).setValue(params.status);
+      sheet.getRange(r + 1, 4).setValue('Tendik');
+      return { success: true, message: 'Presensi guru diperbarui' };
+    }
+  }
+  sheet.appendRow([params.nip, params.tanggal, params.status, 'Tendik']);
+  return { success: true, message: 'Presensi guru tersimpan' };
+}
+/** Rekap presensi semua guru (untuk Tendik), opsional rentang tanggal dari–sampai (yyyy-MM-dd). */
+function presensiGuruSemua(params) {
+  const namaByNip = {};
+  sheetToObjects('Guru').forEach(g => { namaByNip[String(g.NIP)] = g.Nama; });
+  const data = sheetToObjects('PresensiGuru').map(p => ({
+    NIP: p.NIP, Nama: namaByNip[String(p.NIP)] || String(p.NIP),
+    Tanggal: tglPresensiStr_(p.Tanggal), Status: p.Status, DicatatOleh: p.DicatatOleh || 'Sendiri'
+  })).filter(p => (!params.dari || p.Tanggal >= params.dari) && (!params.sampai || p.Tanggal <= params.sampai))
+    .sort((a, b) => a.Tanggal < b.Tanggal ? 1 : -1);
   return { success: true, data };
 }
 
