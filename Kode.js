@@ -2722,11 +2722,16 @@ function catatanWaliKelasList(params) {
   );
   const peta = {};
   catatanSemua.forEach(c => { peta[c.NISN] = c; });
+  // Mapel Pilihan: kalau semester ini kosong, tampilkan yang sudah diisi di semester lain (tahun ajaran sama).
+  const pilihanLain = {};
+  sheetToObjects('CatatanWaliKelas').forEach(c => {
+    if (String(c.TahunAjaran) === String(params.tahunAjaran) && String(c.MapelPilihan || '').trim() !== '') pilihanLain[c.NISN] = c.MapelPilihan;
+  });
   const data = siswa.map(s => ({
     nisn: s.NISN, nama: s.Nama,
     catatan: (peta[s.NISN] && peta[s.NISN].Catatan) || '',
     ekstrakurikuler: (peta[s.NISN] && peta[s.NISN].Ekstrakurikuler) || '',
-    mapelPilihan: (peta[s.NISN] && peta[s.NISN].MapelPilihan) || ''
+    mapelPilihan: (peta[s.NISN] && peta[s.NISN].MapelPilihan) || pilihanLain[s.NISN] || ''
   })).sort((a, b) => a.nama.localeCompare(b.nama));
   return { success: true, data: data };
 }
@@ -2860,6 +2865,13 @@ function urutanBakuMapel_(mapel) {
   return 999;
 }
 
+/** Samakan penulisan nama mapel yang sama (cth. "SEJARAH TINGKAT LANJUT" = "SEJARAH T.L" di Jadwal). */
+function canonMapel_(m) {
+  const t = String(m || '').trim();
+  if (/^sejarah\s+(tingkat\s+lanjut|t\.?\s?l\.?)$/i.test(t)) return 'SEJARAH T.L';
+  return t;
+}
+
 /** Mapel non-rapor (tidak muncul di rapor): Literasi, Numerasi, BK Klasikal. Kecuali sudah punya nilai. */
 function bukanMapelRapor_(mapel) {
   const m = String(mapel || '').toLowerCase().trim();
@@ -2904,12 +2916,20 @@ function raporSiswa(params) {
   // punya mapel pilihan, misal Fisika vs Geografi), pakai daftar itu. Kalau belum, pakai semua mapel di
   // Jadwal kelasnya (aman untuk Kelas X yang belum ada sistem peminatan).
   let urutanMapel;
-  if (catatanRow && String(catatanRow.MapelPilihan || '').trim() !== '') {
-    urutanMapel = String(catatanRow.MapelPilihan).split(',').map(function(m) { return m.trim(); }).filter(Boolean);
+  // Kalau semester ini belum diisi, pakai Mapel Pilihan siswa yang sama dari semester lain di tahun ajaran yang sama.
+  let pilihanTeks = catatanRow ? String(catatanRow.MapelPilihan || '').trim() : '';
+  if (!pilihanTeks) {
+    const lain = sheetToObjects('CatatanWaliKelas').find(c =>
+      String(c.NISN) === String(params.nisn) && c.TahunAjaran === params.tahunAjaran &&
+      String(c.MapelPilihan || '').trim() !== '');
+    if (lain) pilihanTeks = String(lain.MapelPilihan).trim();
+  }
+  if (pilihanTeks) {
+    urutanMapel = pilihanTeks.split(',').map(function(m) { return canonMapel_(m); }).filter(Boolean);
   } else {
     const jadwalKelas = sheetToObjects('Jadwal').filter(j => j.Kelas === siswa.Kelas);
     urutanMapel = [];
-    jadwalKelas.forEach(j => { if (j.Mapel && !bukanMapelRapor_(j.Mapel) && urutanMapel.indexOf(j.Mapel) === -1) urutanMapel.push(j.Mapel); });
+    jadwalKelas.forEach(j => { const mc = canonMapel_(j.Mapel); if (mc && !bukanMapelRapor_(mc) && urutanMapel.indexOf(mc) === -1) urutanMapel.push(mc); });
   }
   // Urutan tampil pakai urutan BAKU rapor resmi (PAI, PKN, B.Indonesia, dst), bukan urutan asal datanya.
   // Mapel di luar daftar baku (elektif dll) ditaruh di akhir, urut sesuai kemunculan pertamanya.
@@ -2923,9 +2943,9 @@ function raporSiswa(params) {
     String(n.Semester) === String(params.semester) && n.TahunAjaran === params.tahunAjaran
   );
   const nilaiPerMapel = {};
-  nilaiRows.forEach(n => { nilaiPerMapel[n.Mapel] = n; });
+  nilaiRows.forEach(n => { nilaiPerMapel[canonMapel_(n.Mapel)] = n; });
   const daftarMapel = urutanMapel.slice();
-  nilaiRows.forEach(n => { if (daftarMapel.indexOf(n.Mapel) === -1) daftarMapel.push(n.Mapel); });
+  nilaiRows.forEach(n => { const mc = canonMapel_(n.Mapel); if (daftarMapel.indexOf(mc) === -1) daftarMapel.push(mc); });
   daftarMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
   const semuaPA = sheetToObjects('PerangkatAjar');
