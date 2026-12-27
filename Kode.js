@@ -386,7 +386,7 @@ function setupSemuaSheet() {
       'LangkahAwal', 'LangkahMemahami', 'LangkahMengaplikasi', 'LangkahMerefleksi', 'LangkahPenutup',
       'AsesmenAwal', 'AsesmenProses', 'AsesmenAkhir', 'DimensiProfilLulusan', 'TanggalBuat'],
     'Cuti': ['NIP', 'TanggalMulai', 'TanggalSelesai', 'Alasan', 'Status'],
-    'PresensiGuru': ['NIP', 'Tanggal', 'Status', 'DicatatOleh'],
+    'PresensiGuru': ['NIP', 'Tanggal', 'Status', 'DicatatOleh', 'Lat', 'Lng', 'JarakMeter'],
     'GuruWaliSiswa': ['NIPGuru', 'NISN'],
     'CatatanPerkembangan': ['ID', 'NISN', 'NIPGuru', 'Tanggal', 'Catatan'],
     'JurnalMengajar': ['ID', 'NIPGuru', 'Tanggal', 'Kelas', 'Mapel', 'JamKe', 'Materi', 'Kegiatan', 'SiswaTidakHadir', 'Catatan'],
@@ -3088,6 +3088,13 @@ function tglPresensiStr_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Jayapura', 'yyyy-MM-dd');
   return String(v || '');
 }
+/** Jarak dua titik (meter) — rumus haversine. */
+function jarakMeter_(lat1, lng1, lat2, lng2) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
 function presensiDiriInput(params) {
   // Tanggal selalu otomatis hari ini (waktu server, WIT) — tidak diisi manual.
   params.tanggal = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'yyyy-MM-dd');
@@ -3098,7 +3105,19 @@ function presensiDiriInput(params) {
   const sudah = sheetToObjects('PresensiGuru').some(p =>
     String(p.NIP) === String(params.nip) && tglPresensiStr_(p.Tanggal) === params.tanggal);
   if (sudah) return { success: false, error: 'Anda sudah melakukan presensi hari ini' };
-  sheet.appendRow([params.nip, params.tanggal, params.status, 'Sendiri']);
+  // Radius lokasi sekolah: hanya untuk status Hadir (Sakit/Izin tidak dicek). Aktif jika LatSekolah & LngSekolah sudah diisi di Pengaturan.
+  let lat = '', lng = '', jarak = '';
+  const pgn = {}; sheetToObjects('Pengaturan').forEach(x => { pgn[x.Key] = x.Value; });
+  const latS = parseFloat(String(pgn.LatSekolah || '').replace(',', '.'));
+  const lngS = parseFloat(String(pgn.LngSekolah || '').replace(',', '.'));
+  const radius = parseFloat(pgn.RadiusMeter) || 200;
+  if (params.status === 'Hadir' && !isNaN(latS) && !isNaN(lngS)) {
+    lat = parseFloat(params.lat); lng = parseFloat(params.lng);
+    if (isNaN(lat) || isNaN(lng)) return { success: false, error: 'Lokasi tidak terdeteksi. Aktifkan GPS/izin lokasi di browser lalu coba lagi.' };
+    jarak = Math.round(jarakMeter_(latS, lngS, lat, lng));
+    if (jarak > radius) return { success: false, error: 'Anda berada ' + jarak + ' m dari sekolah. Absen Hadir hanya bisa dalam radius ' + radius + ' m.' };
+  }
+  sheet.appendRow([params.nip, params.tanggal, params.status, 'Sendiri', lat, lng, jarak]);
   return { success: true, message: 'Presensi tersimpan' };
 }
 function presensiDiriRekap(nip) {
