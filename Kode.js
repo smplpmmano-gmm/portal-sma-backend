@@ -3291,7 +3291,7 @@ function presensiDiriInput(params) {
   const pgn = {}; sheetToObjects('Pengaturan').forEach(x => { pgn[x.Key] = x.Value; });
   if (params.status === 'Hadir') {
     // Absen Hadir hanya dibuka pada jam tertentu (waktu WIT). Atur di Pengaturan: JamAbsenMulai & JamAbsenSelesai.
-    const mulai = jamMenit_(pgn.JamAbsenMulai, '06:30'), selesai = jamMenit_(pgn.JamAbsenSelesai, '08:00');
+    const mulai = jamMenit_(pgn.JamAbsenMulai, '06:30'), selesai = jamMenit_(pgn.JamAbsenSelesai, '12:30');
     const sekarang = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'HH:mm');
     const menitSkrg = parseInt(sekarang.substr(0, 2), 10) * 60 + parseInt(sekarang.substr(3, 2), 10);
     const fmt = function(m) { return ('0' + Math.floor(m / 60)).slice(-2) + '.' + ('0' + (m % 60)).slice(-2); };
