@@ -2945,7 +2945,12 @@ function raporSiswa(params) {
   const nilaiPerMapel = {};
   nilaiRows.forEach(n => { nilaiPerMapel[canonMapel_(n.Mapel)] = n; });
   const daftarMapel = urutanMapel.slice();
-  nilaiRows.forEach(n => { const mc = canonMapel_(n.Mapel); if (daftarMapel.indexOf(mc) === -1) daftarMapel.push(mc); });
+  nilaiRows.forEach(n => {
+    const mc = canonMapel_(n.Mapel);
+    // Siswa yang sudah punya daftar Mapel Pilihan: baris nilai kosong (mapel tidak diambil) tidak ditampilkan.
+    if (pilihanTeks && String(n.NilaiAkhir === undefined ? '' : n.NilaiAkhir).trim() === '') return;
+    if (daftarMapel.indexOf(mc) === -1) daftarMapel.push(mc);
+  });
   daftarMapel.sort((a, b) => urutanBakuMapel_(a) - urutanBakuMapel_(b));
 
   const semuaPA = sheetToObjects('PerangkatAjar');
