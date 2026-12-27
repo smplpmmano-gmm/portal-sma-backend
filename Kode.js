@@ -3268,6 +3268,15 @@ function jarakMeter_(lat1, lng1, lat2, lng2) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
+/** Ubah nilai jam dari Pengaturan ("06:30", atau Date jika Sheet mengubahnya jadi jam) menjadi menit sejak 00.00. */
+function jamMenit_(v, bawaan) {
+  let t = v;
+  if (Object.prototype.toString.call(t) === '[object Date]') t = Utilities.formatDate(t, 'Asia/Jayapura', 'HH:mm');
+  t = String(t === undefined || t === null || t === '' ? bawaan : t).trim().replace('.', ':');
+  const m = t.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return jamMenit_(bawaan, bawaan);
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
 function presensiDiriInput(params) {
   // Tanggal selalu otomatis hari ini (waktu server, WIT) — tidak diisi manual.
   params.tanggal = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'yyyy-MM-dd');
@@ -3278,17 +3287,28 @@ function presensiDiriInput(params) {
   const sudah = sheetToObjects('PresensiGuru').some(p =>
     String(p.NIP) === String(params.nip) && tglPresensiStr_(p.Tanggal) === params.tanggal);
   if (sudah) return { success: false, error: 'Anda sudah melakukan presensi hari ini' };
-  // Radius lokasi sekolah: hanya untuk status Hadir (Sakit/Izin tidak dicek). Aktif jika LatSekolah & LngSekolah sudah diisi di Pengaturan.
   let lat = '', lng = '', jarak = '';
   const pgn = {}; sheetToObjects('Pengaturan').forEach(x => { pgn[x.Key] = x.Value; });
-  const latS = parseFloat(String(pgn.LatSekolah || '').replace(',', '.'));
-  const lngS = parseFloat(String(pgn.LngSekolah || '').replace(',', '.'));
-  const radius = parseFloat(pgn.RadiusMeter) || 200;
-  if (params.status === 'Hadir' && !isNaN(latS) && !isNaN(lngS)) {
-    lat = parseFloat(params.lat); lng = parseFloat(params.lng);
-    if (isNaN(lat) || isNaN(lng)) return { success: false, error: 'Lokasi tidak terdeteksi. Aktifkan GPS/izin lokasi di browser lalu coba lagi.' };
-    jarak = Math.round(jarakMeter_(latS, lngS, lat, lng));
-    if (jarak > radius) return { success: false, error: 'Anda berada ' + jarak + ' m dari sekolah. Absen Hadir hanya bisa dalam radius ' + radius + ' m.' };
+  if (params.status === 'Hadir') {
+    // Absen Hadir hanya dibuka pada jam tertentu (waktu WIT). Atur di Pengaturan: JamAbsenMulai & JamAbsenSelesai.
+    const mulai = jamMenit_(pgn.JamAbsenMulai, '06:30'), selesai = jamMenit_(pgn.JamAbsenSelesai, '08:00');
+    const sekarang = Utilities.formatDate(new Date(), 'Asia/Jayapura', 'HH:mm');
+    const menitSkrg = parseInt(sekarang.substr(0, 2), 10) * 60 + parseInt(sekarang.substr(3, 2), 10);
+    const fmt = function(m) { return ('0' + Math.floor(m / 60)).slice(-2) + '.' + ('0' + (m % 60)).slice(-2); };
+    if (menitSkrg < mulai) return { success: false, error: 'Absen Hadir belum dibuka. Dibuka pukul ' + fmt(mulai) + ' WIT.' };
+    if (menitSkrg > selesai) return { success: false, error: 'Absen Hadir sudah ditutup (batas pukul ' + fmt(selesai) + ' WIT). Hubungi Tendik untuk dicatatkan.' };
+    // Cek radius lokasi hanya jika diaktifkan: Pengaturan CekLokasi = TRUE (dan LatSekolah/LngSekolah terisi).
+    if (String(pgn.CekLokasi || '').toUpperCase() === 'TRUE') {
+      const latS = parseFloat(String(pgn.LatSekolah || '').replace(',', '.'));
+      const lngS = parseFloat(String(pgn.LngSekolah || '').replace(',', '.'));
+      const radius = parseFloat(pgn.RadiusMeter) || 200;
+      if (!isNaN(latS) && !isNaN(lngS)) {
+        lat = parseFloat(params.lat); lng = parseFloat(params.lng);
+        if (isNaN(lat) || isNaN(lng)) return { success: false, error: 'Lokasi tidak terdeteksi. Aktifkan GPS/izin lokasi di browser lalu coba lagi.' };
+        jarak = Math.round(jarakMeter_(latS, lngS, lat, lng));
+        if (jarak > radius) return { success: false, error: 'Anda berada ' + jarak + ' m dari sekolah. Absen Hadir hanya bisa dalam radius ' + radius + ' m.' };
+      }
+    }
   }
   sheet.appendRow([params.nip, params.tanggal, params.status, 'Sendiri', lat, lng, jarak]);
   return { success: true, message: 'Presensi tersimpan' };
