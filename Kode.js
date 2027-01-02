@@ -206,6 +206,7 @@ function routeAction(action, params) {
     case 'prota_hapus': return protaHapus(params.id);
     case 'prosem_list': return prosemList(params.protaId);
     case 'prosem_simpan': return prosemSimpan(params);
+    case 'prosemGrid_get': return prosemGrid(params);
     case 'perangkatAjar_list': return perangkatAjarList(params);
     case 'perangkatAjar_simpan': return perangkatAjarSimpan(params);
     case 'perangkatAjar_hapus': return perangkatAjarHapus(params.id);
@@ -2706,9 +2707,9 @@ function protaList(params) {
 }
 
 function protaSimpan(params) {
-  const sheet = getSheet('Prota') || setupSheetGeneric_('Prota', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan']);
+  const sheet = getSheet('Prota') || setupSheetGeneric_('Prota', ['ID', 'NIPGuru', 'Mapel', 'Kelas', 'TahunAjaran', 'Semester', 'NoUrut', 'MateriPokok', 'AlokasiJP', 'Keterangan']);
   const id = 'PRT' + new Date().getTime();
-  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, params.noUrut || 1, params.materiPokok, params.alokasiJP || 0, params.keterangan || '']);
+  sheet.appendRow([id, params.nip, params.mapel, params.kelas, params.tahunAjaran, String(params.semester || '1'), params.noUrut || 1, params.materiPokok, params.alokasiJP || 0, params.keterangan || '']);
   return { success: true, message: 'Prota tersimpan', id: id };
 }
 
@@ -2727,18 +2728,58 @@ function prosemList(protaId) {
 }
 
 function prosemSimpan(params) {
-  // Upsert per (ProtaID, Bulan): kalau sudah ada baris untuk bulan itu, timpa JPRencana-nya; kalau belum, tambah baris baru.
-  const sheet = getSheet('Prosem') || setupSheetGeneric_('Prosem', ['ID', 'ProtaID', 'Semester', 'Bulan', 'JPRencana', 'Keterangan']);
+  // Upsert per (ProtaID, Bulan, Minggu): tandai/batalkan centang minggu tersebut untuk materi ini.
+  const sheet = getSheet('Prosem') || setupSheetGeneric_('Prosem', ['ID', 'ProtaID', 'Semester', 'Bulan', 'Minggu', 'Tercentang', 'Keterangan']);
   const data = sheet.getDataRange().getValues();
+  const minggu = String(params.minggu);
   for (let i = 1; i < data.length; i++) {
-    if (data[i][1] === params.protaId && data[i][3] === params.bulan) {
-      sheet.getRange(i + 1, 5).setValue(params.jpRencana || 0);
+    if (data[i][1] === params.protaId && data[i][3] === params.bulan && String(data[i][4]) === minggu) {
+      sheet.getRange(i + 1, 6).setValue(params.tercentang ? 'v' : '');
       return { success: true, message: 'Prosem diperbarui' };
     }
   }
   const id = 'PSM' + new Date().getTime();
-  sheet.appendRow([id, params.protaId, params.semester, params.bulan, params.jpRencana || 0, params.keterangan || '']);
+  sheet.appendRow([id, params.protaId, String(params.semester || ''), params.bulan, minggu, params.tercentang ? 'v' : '', params.keterangan || '']);
   return { success: true, message: 'Prosem tersimpan', id: id };
+}
+
+function prosemGrid(params) {
+  // Menyusun tabel Prosem gaya "grid mingguan per bulan", mirip Dokumen 3 (Prosem) pada berkas Word:
+  // baris = materi (dari Prota) untuk semester terpilih, kolom = minggu-minggu tiap bulan (dari KalenderEfektif).
+  const kalender = sheetToObjects('KalenderEfektif').filter(function(r) {
+    return r.TahunAjaran === params.tahunAjaran && String(r.Semester) === String(params.semester);
+  });
+  const bulanList = kalender.map(function(r) {
+    return { bulan: r.Bulan, mingguEfektif: Number(r.MingguEfektif) || 0 };
+  });
+
+  const prota = sheetToObjects('Prota').filter(function(r) {
+    return r.NIPGuru === params.nip && r.Mapel === params.mapel && r.Kelas === params.kelas &&
+      r.TahunAjaran === params.tahunAjaran && String(r.Semester) === String(params.semester);
+  });
+  prota.sort(function(a, b) { return Number(a.NoUrut) - Number(b.NoUrut); });
+
+  const idSet = {};
+  prota.forEach(function(p) { idSet[p.ID] = true; });
+  const prosemRows = sheetToObjects('Prosem').filter(function(r) { return idSet[r.ProtaID]; });
+  const peta = {}; // key: ProtaID|Bulan|Minggu -> true kalau tercentang
+  prosemRows.forEach(function(r) {
+    if (String(r.Tercentang) === 'v' || r.Tercentang === true) {
+      peta[r.ProtaID + '|' + r.Bulan + '|' + String(r.Minggu)] = true;
+    }
+  });
+
+  const materi = prota.map(function(p) {
+    const minggu = {};
+    bulanList.forEach(function(b) {
+      for (let m = 1; m <= b.mingguEfektif; m++) {
+        minggu[b.bulan + '-' + m] = !!peta[p.ID + '|' + b.bulan + '|' + m];
+      }
+    });
+    return { protaId: p.ID, materiPokok: p.MateriPokok, alokasiJP: p.AlokasiJP, keterangan: p.Keterangan || '', minggu: minggu };
+  });
+
+  return { success: true, data: { bulanList: bulanList, materi: materi } };
 }
 
 function perangkatAjarList(params) {
