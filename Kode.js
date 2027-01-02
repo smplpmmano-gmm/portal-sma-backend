@@ -180,6 +180,7 @@ function routeAction(action, params) {
     case 'jadwal_save': return jadwalSave(params);
     case 'pengaturan_list': return pengaturanList();
     case 'pengaturan_save': return pengaturanSave(params);
+    case 'semesterAktif_get': return semesterAktifGet();
     case 'pengumuman_list': return pengumumanList(params.role);
     case 'pengumuman_listSemua': return pengumumanListSemua();
     case 'pengumuman_save': return pengumumanSimpan(params);
@@ -831,10 +832,38 @@ function login(username, password) {
 // =====================================================
 // TAHUN AJARAN / SEMESTER AKTIF — terpusat, sama seperti portal SMP
 // =====================================================
+/**
+ * Semester & Tahun Ajaran aktif saat ini. Default OTOMATIS berdasarkan tanggal kalender:
+ * Juli-Desember = Semester 1 (Ganjil), Tahun Ajaran tahunIni/tahunIni+1.
+ * Januari-Juni = Semester 2 (Genap), Tahun Ajaran (tahunIni-1)/tahunIni.
+ * Admin bisa override ke MANUAL lewat menu Pengaturan (key Pengaturan: TahunAjaranMode = "manual",
+ * TahunAjaranManual = cth. "2026/2027", SemesterManual = "1" atau "2").
+ * Return: { tahun: "2026/2027", semester: "1", mode: "otomatis" | "manual" }
+ */
 function getSemesterTahunAktif() {
   const pengaturan = sheetToObjects('Pengaturan');
-  const tahunAjaran = pengaturan.find(p => p.Key === 'TahunAjaranAktif');
-  return tahunAjaran ? tahunAjaran.Value : null;
+  const cari = (key) => { const p = pengaturan.find(x => x.Key === key); return p ? String(p.Value).trim() : ''; };
+  const mode = cari('TahunAjaranMode').toLowerCase();
+
+  if (mode === 'manual') {
+    const tahunManual = cari('TahunAjaranManual');
+    const semesterManual = normSemesterNilai_(cari('SemesterManual')) || '1';
+    if (tahunManual) return { tahun: tahunManual, semester: semesterManual, mode: 'manual' };
+    // Kalau mode manual tapi belum diisi, jatuh ke otomatis supaya tidak mengembalikan kosong.
+  }
+
+  const sekarang = new Date();
+  const bulan = sekarang.getMonth() + 1; // 1-12
+  const tahunIni = sekarang.getFullYear();
+  if (bulan >= 7) {
+    return { tahun: tahunIni + '/' + (tahunIni + 1), semester: '1', mode: 'otomatis' };
+  }
+  return { tahun: (tahunIni - 1) + '/' + tahunIni, semester: '2', mode: 'otomatis' };
+}
+
+/** Dipanggil frontend (semua portal) untuk ambil & tampilkan Tahun Ajaran/Semester aktif saat ini. */
+function semesterAktifGet() {
+  return { success: true, data: getSemesterTahunAktif() };
 }
 
 // =====================================================
@@ -1331,7 +1360,7 @@ function nilaiInput(params) {
   if (!params.nisn || !params.mapel || !params.jenis || params.nilai === undefined || !params.nip) {
     return { success: false, error: 'Data nilai tidak lengkap' };
   }
-  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif().tahun;
   const sheet = getSheet('Nilai');
   sheet.appendRow([
     params.nisn, params.mapel, params.semester || '', tahunAjaran,
@@ -1344,7 +1373,7 @@ function nilaiInput(params) {
   if (!params.nisn || !params.mapel || !params.semester || !params.komponen || params.nilai === undefined || !params.nip) {
     return { success: false, error: 'Data nilai tidak lengkap' };
   }
-  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif().tahun;
   return simpanKomponenNilai(params.nisn, params.mapel, params.semester, tahunAjaran, params.komponen, params.nilai, params.nip);
 }
 
@@ -1357,7 +1386,7 @@ function nilaiInputBulk(params) {
   if (!Array.isArray(daftar) || !daftar.length) {
     return { success: false, error: 'Tidak ada siswa untuk disimpan' };
   }
-  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif().tahun;
   if (nilaiTerkunci_(params.semester, tahunAjaran)) return { success: false, error: PESAN_NILAI_TERKUNCI };
   daftar.forEach(d => {
     simpanKomponenNilai(d.nisn, params.mapel, params.semester, tahunAjaran, params.komponen, d.nilai, params.nip);
@@ -2767,7 +2796,7 @@ function catatanWaliKelasSimpan(params) {
   if (!params.nisn || !params.kelas || !params.semester || !params.nip) {
     return { success: false, error: 'Data tidak lengkap' };
   }
-  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif();
+  const tahunAjaran = params.tahunAjaran || getSemesterTahunAktif().tahun;
   const sheet = getSheet('CatatanWaliKelas') || setupSheetGeneric_('CatatanWaliKelas', ['ID', 'NISN', 'Kelas', 'Semester', 'TahunAjaran', 'Catatan', 'NIPGuru', 'Ekstrakurikuler', 'MapelPilihan']);
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
