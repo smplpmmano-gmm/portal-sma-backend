@@ -402,7 +402,8 @@ function setupSemuaSheet() {
     'Siswa': ['NISN', 'Nama', 'Kelas', 'JenisKelamin', 'TahunMasuk', 'TempatLahir', 'TanggalLahir', 'NamaOrangTuaWali',
       'NIS', 'Agama', 'AsalSekolah', 'Alamat', 'NamaAyah', 'PekerjaanAyah', 'NamaIbu', 'PekerjaanIbu', 'NamaWali', 'PekerjaanWali'],
     'Guru': ['NIP', 'Nama', 'MataPelajaran', 'JenisTugas', 'KelasWali', 'HariPiket'],
-    'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh'],
+    'Nilai': ['NISN', 'Mapel', 'Semester', 'TahunAjaran', 'TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5', 'STS', 'SAS', 'NilaiAkhir', 'DiinputOleh',
+      'TP1_2', 'TP1_3', 'TP2_2', 'TP2_3', 'TP3_2', 'TP3_3', 'TP4_2', 'TP4_3', 'TP5_2', 'TP5_3'],
     'Absensi': ['NISN', 'Tanggal', 'Mapel', 'Status', 'DiinputOleh'],
     'Jadwal': ['Kelas', 'Hari', 'JamKe', 'Mapel', 'NIPGuru'],
     'KalenderEfektif': ['TahunAjaran', 'Semester', 'Bulan', 'MingguEfektif', 'HariEfektif'],
@@ -1388,9 +1389,22 @@ function nilaiKehadiranMapel_(nisn, mapel, semester, tahunAjaran) {
   return Number(((hadir / rows.length) * 100).toFixed(1));
 }
 
-const KOMPONEN_FORMATIF = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5'];
+// Tiap TP (Formatif) punya 3 sub-kolom (maks. 3 pertemuan per TP): TPn = pertemuan 1, TPn_2 = pertemuan 2, TPn_3 = pertemuan 3.
+// Nilai TP yang dipakai di Rekap/Capaian TP/Rapor adalah rata-rata dari sub-kolom yang terisi saja (lihat rataTP_()).
+const KOMPONEN_FORMATIF = ['TP1', 'TP1_2', 'TP1_3', 'TP2', 'TP2_2', 'TP2_3', 'TP3', 'TP3_2', 'TP3_3', 'TP4', 'TP4_2', 'TP4_3', 'TP5', 'TP5_2', 'TP5_3'];
 const KOMPONEN_SLM = ['SLM1', 'SLM2', 'SLM3', 'SLM4', 'SLM5'];
 const KOMPONEN_VALID = KOMPONEN_FORMATIF.concat(KOMPONEN_SLM, ['STS', 'SAS']);
+
+/** Rata-rata sub-kolom pertemuan satu TP (mis. TP1, TP1_2, TP1_3) dari row objek hasil sheetToObjects('Nilai'). null kalau belum ada isian. */
+function rataTP_(rowObj, tpKolom) {
+  if (!rowObj) return null;
+  const terisi = [tpKolom, tpKolom + '_2', tpKolom + '_3']
+    .map(function(k) { return rowObj[k]; })
+    .filter(function(v) { return v !== '' && v !== null && v !== undefined; })
+    .map(Number)
+    .filter(function(v) { return !isNaN(v); });
+  return terisi.length ? Number((terisi.reduce(function(a, b) { return a + b; }, 0) / terisi.length).toFixed(1)) : null;
+}
 
 /** Semester disimpan sebagai '1' (Ganjil) / '2' (Genap). */
 function normSemesterNilai_(sem) {
@@ -1484,6 +1498,16 @@ function nilaiRekap(params) {
     const siswaKelas = sheetToObjects('Siswa').filter(s => s.Kelas === params.kelas).map(s => s.NISN);
     data = data.filter(n => siswaKelas.includes(n.NISN));
   }
+
+  // Tampilkan TP1-5 sebagai rata-rata sub-kolom pertemuan yang terisi (lihat rataTP_()), bukan nilai pertemuan 1 saja.
+  data = data.map(n => {
+    const out = Object.assign({}, n);
+    ['TP1', 'TP2', 'TP3', 'TP4', 'TP5'].forEach(kolom => {
+      const r = rataTP_(n, kolom);
+      out[kolom] = (r === null) ? '' : r;
+    });
+    return out;
+  });
 
   return { success: true, data };
 }
@@ -2802,9 +2826,10 @@ function capaianTPList(params) {
     const n = petaNilai[s.NISN] || {};
     const tpList = paRows.map((p, i) => {
       const kolom = 'TP' + (i + 1);
-      const nilaiTP = n[kolom];
+      const rataKolom = rataTP_(n, kolom);
+      const nilaiTP = (rataKolom === null) ? '' : rataKolom;
       const kktpNum = parseFloat(p.KKTPAngka);
-      let nilaiNum = parseFloat(nilaiTP);
+      let nilaiNum = (rataKolom === null) ? NaN : rataKolom;
       // Kalau belum ada input nilai per-TP (mis. hasil import kolektif yang cuma punya NilaiAkhir),
       // pakai NilaiAkhir mapel itu sebagai acuan tercapai/belum tercapai untuk tiap TP-nya.
       if (isNaN(nilaiNum)) nilaiNum = parseFloat(n.NilaiAkhir);
@@ -3068,7 +3093,8 @@ function raporSiswa(params) {
     } else paRows.forEach((p, i) => {
       if (!n) return;
       const kolom = 'TP' + (i + 1);
-      let nilaiNum = parseFloat(n[kolom]);
+      const rataKolom = rataTP_(n, kolom);
+      let nilaiNum = (rataKolom === null) ? NaN : rataKolom;
       // Kalau belum ada input nilai per-TP (mis. hasil import kolektif yang cuma punya NilaiAkhir),
       // pakai NilaiAkhir mapel itu: di bawah KKTP berarti TP belum tercapai, di atas berarti sebaliknya.
       if (isNaN(nilaiNum)) nilaiNum = parseFloat(n.NilaiAkhir);
